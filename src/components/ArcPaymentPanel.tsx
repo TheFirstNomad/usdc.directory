@@ -25,12 +25,10 @@ import {
 } from "@solana/spl-token";
 import { useSendTransaction, usePublicClient, useChainId, useSwitchChain } from "wagmi";
 import { encodeFunctionData, parseAbi, parseUnits } from "viem";
+import { getListingFeeUsdc } from "@/lib/listingFees";
+import { persistListing, savePendingPayment, clearPendingPayment } from "@/lib/listingApi";
 import {
-  getExplorerUrl, getExplorerName, getChainLabel, type PaymentChainId,
-} from "@/lib/arcAppKit";
-import { getBaseScanInputDataUrl, type BasePaymentDebug } from "@/lib/basePayment";
-import {
-  PAYMENT_CHAINS, LISTING_FEE_USDC, EVM_TREASURY, getChain,
+  PAYMENT_CHAINS, EVM_TREASURY, getChain,
 } from "@/lib/multichainPayments";
 
 // ── EVM chain USDC config ──
@@ -77,35 +75,6 @@ interface ArcPaymentPanelProps {
   onSuccess: (txHash: string) => void;
 }
 
-async function persistListing(
-  type: "listing" | "update",
-  txHash: string,
-  walletAddress: string,
-  submissionData: Record<string, unknown>,
-  chain: string,
-) {
-  const supabaseUrl =
-    import.meta.env.VITE_SUPABASE_URL || "https://ddhytszijvfejnymrwgd.supabase.co";
-  const { tier: listingTier, ...listingData } = submissionData as Record<string, unknown> & { tier?: string };
-  const res = await fetch(`${supabaseUrl}/functions/v1/submit-listing`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      type,
-      tx_hash: txHash,
-      chain,
-      wallet_address: walletAddress,
-      tier: listingTier ?? "standard",
-      data: listingData,
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: "Unknown error" }));
-    throw new Error(err.error || "Failed to save listing");
-  }
-  return res.json();
-}
-
 const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelProps) => {
   const { toast } = useToast();
   const { isConnected, address } = useAppKitAccount();
@@ -136,7 +105,6 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
   const [saveFailedHash, setSaveFailedHash] = useState<string | null>(null);
   const [saveFailedChain, setSaveFailedChain] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
-  const [baseDebug] = useState<BasePaymentDebug | null>(null);
 
   // External "paste tx hash" path
   const [showExternal, setShowExternal] = useState(false);
@@ -145,7 +113,10 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
   const [externalWallet, setExternalWallet] = useState("");
   const [submittingExternal, setSubmittingExternal] = useState(false);
 
-  const fee = LISTING_FEE_USDC;
+  // Charge exactly what the server will require: 3 standard / 28 featured / 1 update.
+  const solanaTreasury = getChain("solana")?.treasury ?? "";
+  const summaryRecipient = isSolana ? solanaTreasury : EVM_TREASURY;
+  const fee = String(getListingFeeUsdc(type, (submissionData as { tier?: unknown }).tier));
 
   // ── Generic EVM pay path — works for all 9 chains ──
   const payOnEvmChain = async (): Promise<string> => {
@@ -195,8 +166,11 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
     const payChainKey = isSolana ? "solana" : chainKey;
     try {
       const hash = isSolana ? await payOnSolana() : await payOnEvmChain();
+      // Remember the confirmed payment so a refresh or crash can still finish saving.
+      savePendingPayment({ type, txHash: hash, chain: payChainKey, wallet: address!, submissionData });
       try {
         await persistListing(type, hash, address!, submissionData, payChainKey);
+        clearPendingPayment();
       } catch (saveErr: unknown) {
         const message = saveErr instanceof Error ? saveErr.message : String(saveErr);
         setSaveFailedHash(hash);
@@ -225,6 +199,7 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
     setRetrying(true); setError(null);
     try {
       await persistListing(type, saveFailedHash, address, submissionData, saveFailedChain);
+      clearPendingPayment();
       setSaveFailedHash(null);
       setSaveFailedChain(null);
       setPaidChain(saveFailedChain);
@@ -257,9 +232,13 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
     } finally { setSubmittingExternal(false); }
   };
 
-  const copy = (value: string, label = "Copied!") => {
-    navigator.clipboard.writeText(value);
-    toast({ title: label });
+  const copy = async (value: string, label = "Copied!") => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast({ title: label });
+    } catch {
+      toast({ title: "Could not copy", description: "Select the text and copy it manually.", variant: "destructive" });
+    }
   };
 
   // ── Success ──
@@ -276,7 +255,7 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
         </p>
         <div className="bg-muted/50 rounded-xl p-3 flex items-center justify-between gap-2">
           <span className="text-xs font-mono text-muted-foreground truncate">{txHash}</span>
-          <button onClick={() => copy(txHash)} className="text-primary hover:text-primary/80 shrink-0">
+          <button type="button" aria-label="Copy transaction hash" onClick={() => copy(txHash)} className="text-primary hover:text-primary/80 shrink-0">
             <Copy className="h-4 w-4" />
           </button>
         </div>
@@ -324,8 +303,8 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
           Send <strong>{fee} USDC</strong> to our treasury on your chain, then paste the transaction hash. We verify on-chain and publish your listing automatically.
         </p>
         <div>
-          <label className="block text-xs font-medium text-foreground mb-1">Chain</label>
-          <select value={externalChainKey} onChange={(e) => setExternalChainKey(e.target.value)}
+          <label htmlFor="ext-chain" className="block text-xs font-medium text-foreground mb-1">Chain</label>
+          <select id="ext-chain" value={externalChainKey} onChange={(e) => setExternalChainKey(e.target.value)}
             className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">
             {PAYMENT_CHAINS.map((c) => (
               <option key={c.key} value={c.key}>{c.label} ({c.family.toUpperCase()})</option>
@@ -339,7 +318,7 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Treasury ({ch.label})</p>
                 <p className="text-xs font-mono text-foreground break-all">{ch.treasury}</p>
               </div>
-              <button onClick={() => copy(ch.treasury, "Treasury copied")} className="text-primary shrink-0">
+              <button type="button" aria-label="Copy treasury address" onClick={() => copy(ch.treasury, "Treasury copied")} className="text-primary shrink-0">
                 <Copy className="h-3.5 w-3.5" />
               </button>
             </div>
@@ -353,13 +332,13 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
           </div>
         )}
         <div>
-          <label className="block text-xs font-medium text-foreground mb-1">Your payer wallet</label>
-          <Input value={externalWallet} onChange={(e) => setExternalWallet(e.target.value)}
+          <label htmlFor="ext-wallet" className="block text-xs font-medium text-foreground mb-1">Your payer wallet</label>
+          <Input id="ext-wallet" value={externalWallet} onChange={(e) => setExternalWallet(e.target.value)}
             placeholder="0x… / Solana pubkey / Sui addr / near.account" className="font-mono text-xs" />
         </div>
         <div>
-          <label className="block text-xs font-medium text-foreground mb-1">Transaction hash / signature</label>
-          <Input value={externalTx} onChange={(e) => setExternalTx(e.target.value)}
+          <label htmlFor="ext-tx" className="block text-xs font-medium text-foreground mb-1">Transaction hash / signature</label>
+          <Input id="ext-tx" value={externalTx} onChange={(e) => setExternalTx(e.target.value)}
             placeholder="Paste the tx hash from your payment" className="font-mono text-xs" />
         </div>
         <Button onClick={handleExternalSubmit} disabled={submittingExternal}
@@ -414,6 +393,23 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
         </div>
       )}
 
+      {isSupported && (
+        <dl className="rounded-xl border border-border bg-muted/40 p-3 text-xs space-y-1.5" aria-label="Payment summary">
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Amount</dt><dd className="font-semibold text-foreground">{fee} USDC</dd></div>
+          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Network</dt><dd className="font-semibold text-foreground">{chainName}</dd></div>
+          <div className="flex justify-between gap-3 items-start">
+            <dt className="text-muted-foreground shrink-0">Recipient</dt>
+            <dd className="font-mono text-foreground break-all text-right">
+              {summaryRecipient}
+              <button type="button" aria-label="Copy recipient address" onClick={() => copy(summaryRecipient, "Recipient copied")} className="ml-1.5 inline-flex align-middle text-primary">
+                <Copy className="h-3 w-3" />
+              </button>
+            </dd>
+          </div>
+          <p className="text-muted-foreground pt-1">USDC is sent directly from your wallet to the directory treasury. Your wallet will show these same details before you confirm.</p>
+        </dl>
+      )}
+
       <Button
         onClick={handlePay}
         disabled={paying || !isSupported || switching}
@@ -421,7 +417,7 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
       >
         {paying
           ? <><Loader2 className="h-5 w-5 mr-2 animate-spin" /> Processing Payment…</>
-          : <>💰 Pay {fee} USDC on {chainName}</>}
+          : <>Pay {fee} USDC on {chainName}</>}
       </Button>
 
       <div className="pt-2">
@@ -435,13 +431,13 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
 
       {error && (
         <div className="space-y-3">
-          <p className="text-sm text-destructive text-center">{error}</p>
+          <p role="alert" className="text-sm text-destructive text-center">{error}</p>
           {saveFailedHash && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 space-y-3">
               <p className="text-xs text-foreground font-medium">Your payment is confirmed and safe. Retry the save — no extra charge.</p>
               <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2">
                 <span className="text-xs font-mono text-muted-foreground truncate flex-1">{saveFailedHash}</span>
-                <button onClick={() => copy(saveFailedHash, "Tx hash copied")} className="text-primary shrink-0">
+                <button type="button" aria-label="Copy transaction hash" onClick={() => copy(saveFailedHash, "Tx hash copied")} className="text-primary shrink-0">
                   <Copy className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -456,31 +452,6 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
         </div>
       )}
 
-      {baseDebug && (
-        <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-foreground">ERC-8021 Calldata</span>
-            <span className="text-[10px] font-mono text-muted-foreground">suffix {baseDebug.suffix.slice(0, 10)}…</span>
-          </div>
-          <p className="text-[10px] font-mono text-foreground break-all">{baseDebug.attributed}</p>
-        </div>
-      )}
-
-      {isSupported && !isSolana && usdcConfig && (
-        <div className="bg-muted/50 rounded-xl p-4">
-          <p className="text-xs text-muted-foreground">
-            🔵 Direct on-chain USDC transfer to treasury. {chainName} USDC:{" "}
-            <code className="font-mono">{usdcConfig.address.slice(0, 10)}…</code>
-          </p>
-          {isSupported && (
-            <a
-              href={getBaseScanInputDataUrl("")}
-              className="hidden"
-              aria-hidden="true"
-            />
-          )}
-        </div>
-      )}
     </div>
   );
 };

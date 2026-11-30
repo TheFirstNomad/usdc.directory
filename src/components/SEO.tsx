@@ -16,7 +16,7 @@ const BRAND_ASSET_VERSION = "20261005";
 const DEFAULT_BRAND_IMAGE = `${SITE_URL}/usdc-logo.png?v=${BRAND_ASSET_VERSION}`;
 const DEFAULT_TITLE = "USDC Directory: Merchants & Services Accepting USDC";
 const DEFAULT_DESCRIPTION =
-  "Discover trusted merchants, B2B services, and AI-driven platforms accepting USDC worldwide. List your entity for just 10 USDC.";
+  "Discover trusted merchants, B2B services, and AI-driven platforms accepting USDC worldwide. List your business for 3 USDC.";
 
 const SEO = ({
   title,

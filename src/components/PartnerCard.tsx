@@ -103,15 +103,15 @@ const PartnerCard = forwardRef<HTMLDivElement, { partner: Partner; index: number
             <h3 className="font-bold text-lg tracking-tight text-foreground leading-tight truncate">
               {partner.name}
             </h3>
-            {(partner.featured || partner.verified) && (
-              <BadgeCheck className="h-[18px] w-[18px] text-primary flex-shrink-0" aria-label={partner.verified ? "Verified" : "Featured"} />
+            {partner.verified && (
+              <BadgeCheck className="h-[18px] w-[18px] text-primary flex-shrink-0" aria-label="Verified" />
             )}
           </div>
 
           <div className="text-xs text-muted-foreground mb-3 flex items-center gap-1.5">
             <span>{REGION_FLAGS[partner.region] || "World"}</span>
             <span>{partner.region}</span>
-            {partner.usdc_score && partner.usdc_score > 0 && (
+            {(partner.usdc_score ?? 0) > 0 && (
               <>
                 <span className="text-muted-foreground/40">•</span>
                 <span className="text-primary font-medium">Score: {partner.usdc_score}</span>

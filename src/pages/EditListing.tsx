@@ -4,12 +4,14 @@ import SEO from "@/components/SEO";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ArcPaymentPanel from "@/components/ArcPaymentPanel";
+import PendingPaymentBanner from "@/components/PendingPaymentBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { validateListingFields, LISTING_LIMITS } from "@/lib/listingLimits";
 import { CATEGORIES, CATEGORY_EMOJIS, REGIONS, REGION_FLAGS } from "@/lib/partners";
 import type { Partner } from "@/lib/partners";
 import { CheckCircle2, ArrowLeft, Pencil, Wallet } from "lucide-react";
@@ -81,12 +83,9 @@ const EditListing = () => {
     }));
 
   const validate = (): boolean => {
-    if (!form.description || !form.website) {
-      toast({ title: "Please fill in all required fields", variant: "destructive" });
-      return false;
-    }
-    if (form.categories.length === 0) {
-      toast({ title: "Please select at least one category", variant: "destructive" });
+    const err = validateListingFields(form, { requireName: false, requireWebsite: true });
+    if (err) {
+      toast({ title: err, variant: "destructive" });
       return false;
     }
     return true;
@@ -99,7 +98,7 @@ const EditListing = () => {
   };
 
   const submissionData = {
-    company_name: partner?.name || "",
+    company_name: (partner?.name || "").slice(0, LISTING_LIMITS.name), // name is not changed by an update
     partner_id: id,
     website: form.website,
     description: form.description,
@@ -179,6 +178,7 @@ const EditListing = () => {
     <div className="min-h-screen flex flex-col bg-background">
       <SEO title={`Edit ${partner.name} (1 USDC)`} description={`Update your listing for ${partner.name} on USDC Directory.`} path={`/edit/${id}`} />
       <Header />
+      <PendingPaymentBanner type="update" partnerId={id} onSaved={handlePaymentSuccess} />
 
       <section className="bg-gradient-to-b from-primary/5 to-background py-14 px-6">
         <div className="max-w-3xl mx-auto text-center">
@@ -200,17 +200,17 @@ const EditListing = () => {
           </div>
           <div>
             <label htmlFor="edit-website" className="block text-sm font-medium text-foreground mb-1.5">Website *</label>
-            <Input id="edit-website" type="url" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://yourcompany.com" maxLength={255} />
+            <Input id="edit-website" type="url" value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} placeholder="https://yourcompany.com" maxLength={LISTING_LIMITS.website} />
           </div>
           <div>
             <label htmlFor="edit-description" className="block text-sm font-medium text-foreground mb-1.5">Description *</label>
-            <Textarea id="edit-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Describe what your business does…" rows={4} maxLength={1000} />
+            <Textarea id="edit-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Describe what your business does…" rows={4} maxLength={LISTING_LIMITS.description} />
           </div>
           <div>
             <label className="block text-sm font-medium text-foreground mb-2">Categories *</label>
             <div className="flex flex-wrap gap-2">
               {CATEGORIES.map((cat) => (
-                <button key={cat} type="button" onClick={() => toggleCategory(cat)} className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                <button key={cat} type="button" aria-pressed={form.categories.includes(cat)} onClick={() => toggleCategory(cat)} className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                   form.categories.includes(cat) ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"
                 }`}>{CATEGORY_EMOJIS[cat] || "📦"} {cat}</button>
               ))}
@@ -220,7 +220,7 @@ const EditListing = () => {
             <label className="block text-sm font-medium text-foreground mb-2">Region *</label>
             <div className="flex flex-wrap gap-2">
               {REGIONS.map((r) => (
-                <button key={r} type="button" onClick={() => setForm({ ...form, region: r })} className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                <button key={r} type="button" aria-pressed={form.region === r} onClick={() => setForm({ ...form, region: r })} className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                   form.region === r ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"
                 }`}>{REGION_FLAGS[r] || "📍"} {r}</button>
               ))}

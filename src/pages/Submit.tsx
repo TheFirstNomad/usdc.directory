@@ -4,10 +4,13 @@ import SEO from "@/components/SEO";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ArcPaymentPanel from "@/components/ArcPaymentPanel";
+import PendingPaymentBanner from "@/components/PendingPaymentBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { safeHttpUrl } from "@/lib/safeUrl";
+import { validateListingFields, LISTING_LIMITS } from "@/lib/listingLimits";
 import { CATEGORIES, CATEGORY_EMOJIS, REGIONS, REGION_FLAGS } from "@/lib/partners";
 import { CheckCircle2, ArrowRight, ArrowLeft, Upload, Eye } from "lucide-react";
 import { useAppKitAccount } from "@reown/appkit/react";
@@ -54,13 +57,13 @@ const Submit = () => {
     }));
 
   const validateStep = (): boolean => {
-    if (step === 0) {
-      if (!form.company_name || !form.description) {
-        toast({ title: "Please fill in Business Name and Description", variant: "destructive" });
-        return false;
-      }
-      if (form.categories.length === 0) {
-        toast({ title: "Please select at least one category", variant: "destructive" });
+    // Validate the details before the user can reach the payment step, using the
+    // same limits as the server so a paid listing is never rejected afterwards.
+    if (step === 0 || step === 3) {
+      const err = validateListingFields(form);
+      if (err) {
+        toast({ title: err, variant: "destructive" });
+        if (step === 3) setStep(0);
         return false;
       }
     }
@@ -160,6 +163,7 @@ const Submit = () => {
         path="/submit"
       />
       <Header />
+      <PendingPaymentBanner type="listing" onSaved={handlePaymentSuccess} />
 
       <section className="bg-gradient-to-b from-primary/5 to-background py-14 px-6">
         <div className="max-w-3xl mx-auto text-center">
@@ -174,7 +178,7 @@ const Submit = () => {
         <div className="flex items-center justify-between mb-8">
           {STEPS.map((s, i) => (
             <div key={i} className="flex items-center">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
+              <div aria-current={i === step ? "step" : undefined} aria-label={`Step ${i + 1} of ${STEPS.length}${i < step ? ", done" : ""}`} className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${
                 i <= step ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
               }`}>
                 {i < step ? "✓" : i + 1}
@@ -196,7 +200,7 @@ const Submit = () => {
             <div className="space-y-4">
               <div>
                 <label htmlFor="submit-company-name" className="block text-sm font-medium text-foreground mb-1.5">Business Name *</label>
-                <Input id="submit-company-name" value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} placeholder="Your company name" maxLength={100} />
+                <Input id="submit-company-name" value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} placeholder="Your company name" maxLength={LISTING_LIMITS.name} />
               </div>
               <div>
                 <label htmlFor="submit-contact-email" className="block text-sm font-medium text-foreground mb-1.5">Contact Email</label>
@@ -216,12 +220,13 @@ const Submit = () => {
                     }
                   }}
                   placeholder="yourcompany.com or https://yourcompany.com (optional)"
-                  maxLength={255}
+                  maxLength={LISTING_LIMITS.website}
                 />
               </div>
               <div>
                 <label htmlFor="submit-description" className="block text-sm font-medium text-foreground mb-1.5">Description *</label>
-                <Textarea id="submit-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Briefly describe what your business does…" rows={3} maxLength={1000} />
+                <Textarea id="submit-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Briefly describe what your business does…" rows={3} maxLength={LISTING_LIMITS.description} />
+                <p className="text-xs text-muted-foreground mt-1 text-right">{form.description.length}/{LISTING_LIMITS.description}</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-foreground mb-1.5">Logo (PNG, JPG, SVG, WebP)</label>
@@ -247,7 +252,7 @@ const Submit = () => {
                 <label className="block text-sm font-medium text-foreground mb-2">Categories *</label>
                 <div className="flex flex-wrap gap-2">
                   {CATEGORIES.map((cat) => (
-                    <button key={cat} type="button" onClick={() => toggleCategory(cat)} className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    <button key={cat} type="button" aria-pressed={form.categories.includes(cat)} onClick={() => toggleCategory(cat)} className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                       form.categories.includes(cat) ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"
                     }`}>
                       {CATEGORY_EMOJIS[cat] || "📦"} {cat}
@@ -281,7 +286,7 @@ const Submit = () => {
                 <label className="block text-sm font-medium text-foreground mb-2">Business Presence</label>
                 <div className="flex flex-wrap gap-2">
                   {PRESENCE_TYPES.map((pt) => (
-                    <button key={pt} type="button" onClick={() => setForm({ ...form, presence_type: pt })} className={`px-4 py-2 rounded-xl border text-sm font-medium transition-colors ${
+                    <button key={pt} type="button" aria-pressed={form.presence_type === pt} onClick={() => setForm({ ...form, presence_type: pt })} className={`px-4 py-2 rounded-xl border text-sm font-medium transition-colors ${
                       form.presence_type === pt ? "bg-primary/10 border-primary text-primary" : "border-border text-muted-foreground hover:border-primary/40"
                     }`}>{pt}</button>
                   ))}
@@ -291,7 +296,7 @@ const Submit = () => {
                 <label className="block text-sm font-medium text-foreground mb-2">Region *</label>
                 <div className="flex flex-wrap gap-2">
                   {REGIONS.map((r) => (
-                    <button key={r} type="button" onClick={() => setForm({ ...form, region: r })} className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                    <button key={r} type="button" aria-pressed={form.region === r} onClick={() => setForm({ ...form, region: r })} className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
                       form.region === r ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"
                     }`}>{REGION_FLAGS[r] || "📍"} {r}</button>
                   ))}
@@ -321,7 +326,7 @@ const Submit = () => {
                   </div>
                   <div>
                     <h3 className="text-xl font-bold text-foreground">{form.company_name}</h3>
-                    <a href={form.website} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">{form.website}</a>
+                    {safeHttpUrl(form.website) && <a href={safeHttpUrl(form.website) ?? undefined} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">{form.website}</a>}
                   </div>
                 </div>
                 <p className="text-muted-foreground text-sm mb-4">{form.description}</p>
@@ -350,6 +355,7 @@ const Submit = () => {
                 {/* Standard */}
                 <button
                   type="button"
+                  aria-pressed={tier === "standard"}
                   onClick={() => setTier("standard")}
                   className={`rounded-2xl border-2 p-5 text-left transition-all ${tier === "standard" ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/40"}`}
                 >
@@ -369,6 +375,7 @@ const Submit = () => {
                 {/* Featured */}
                 <button
                   type="button"
+                  aria-pressed={tier === "featured"}
                   onClick={() => setTier("featured")}
                   className={`rounded-2xl border-2 p-5 text-left transition-all relative ${tier === "featured" ? "border-yellow-500 bg-yellow-500/5" : "border-border bg-card hover:border-yellow-500/40"}`}
                 >

@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { safeHttpUrl, safeLogoUrl } from "@/lib/safeUrl";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { BadgeCheck, ExternalLink, ArrowLeft, Share2, Send, Trophy, Star, Zap } from "lucide-react";
+import { BadgeCheck, ExternalLink, ArrowLeft, Share2, Trophy, Star, Zap } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
@@ -54,9 +54,9 @@ const categoryColors: Record<string, string> = {
 const MerchantDetail = () => {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
+  const navigate = useNavigate();
   const [partner, setPartner] = useState<Partner | null>(null);
   const [loading, setLoading] = useState(true);
-  const [paymentPending, setPaymentPending] = useState(false);
   const [copied, setCopied] = useState(false);
 
 
@@ -203,17 +203,26 @@ const MerchantDetail = () => {
               <div className="p-6">
                 <div className="flex items-center gap-2 mb-2">
                   <h1 className="text-2xl font-bold text-foreground">{partner.name}</h1>
+                  {partner.verified && (
+                    <BadgeCheck className="h-6 w-6 text-primary flex-shrink-0" aria-label="Verified" />
+                  )}
                   {partner.featured && (
-                    <BadgeCheck className="h-6 w-6 text-primary flex-shrink-0" />
+                    <Star className="h-5 w-5 text-amber-500 fill-amber-500 flex-shrink-0" aria-label="Featured" />
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
                   <span>{regionFlags[partner.region] || "🌍"}</span>
                   <span>{partner.region}</span>
+                  {partner.verified && (
+                    <>
+                      <span className="text-muted-foreground/40">•</span>
+                      <span className="text-primary font-medium">Verified</span>
+                    </>
+                  )}
                   {partner.featured && (
                     <>
                       <span className="text-muted-foreground/40">•</span>
-                      <span className="text-primary font-medium">Verified Partner</span>
+                      <span className="text-amber-600 dark:text-amber-400 font-medium">Featured</span>
                     </>
                   )}
                 </div>
@@ -269,26 +278,6 @@ const MerchantDetail = () => {
                   </a>
                 </Button>
               )}
-
-              {/* Pay with USDC */}
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <Send className="h-4 w-4 text-primary" />
-                  <p className="text-sm font-semibold text-foreground">Pay with USDC</p>
-                </div>
-                <p className="text-xs text-muted-foreground mb-3">
-                  Send USDC directly to this merchant via Base or Arc Mainnet.
-                </p>
-                <Button
-                  size="sm"
-                  className="w-full bg-gradient-to-r from-primary to-[hsl(275,80%,55%)] text-primary-foreground font-semibold rounded-lg"
-                  onClick={() => {
-                    window.location.href = `/swap?to=${encodeURIComponent(partner?.name || "")}`;
-                  }}
-                >
-                  Send USDC →
-                </Button>
-              </div>
 
               {/* Share */}
               <div className="flex gap-2">
@@ -353,7 +342,7 @@ const MerchantDetail = () => {
                     size="sm"
                     className="w-full bg-gradient-to-r from-amber-500 to-primary text-white font-semibold rounded-lg"
                     onClick={() => {
-                      window.location.href = `/my-listings`;
+                      navigate("/my-listings");
                     }}
                   >
                     <Star className="h-3.5 w-3.5 mr-1.5" /> Get Featured

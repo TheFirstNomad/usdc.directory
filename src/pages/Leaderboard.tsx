@@ -170,7 +170,7 @@ export default function Leaderboard() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-sm text-foreground truncate">{p.name}</span>
-                          {(p.featured || p.verified) && <BadgeCheck className="h-3.5 w-3.5 text-primary flex-shrink-0" />}
+                          {p.verified && <BadgeCheck className="h-3.5 w-3.5 text-primary flex-shrink-0" aria-label="Verified" />}
                         </div>
                         <p className="text-xs text-muted-foreground truncate">
                           {p.categories.slice(0, 2).map((c) => `${CATEGORY_EMOJIS[c] || ""}${c}`).join(" · ")}
