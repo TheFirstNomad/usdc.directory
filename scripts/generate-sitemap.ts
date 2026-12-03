@@ -17,8 +17,6 @@ const STATIC: Array<{ path: string; priority: string; changefreq: string }> = [
   { path: "/api-docs", priority: "0.7", changefreq: "monthly" },
   { path: "/insights", priority: "0.7", changefreq: "weekly" },
   { path: "/map", priority: "0.6", changefreq: "monthly" },
-  { path: "/acquire", priority: "0.6", changefreq: "monthly" },
-  { path: "/license", priority: "0.6", changefreq: "monthly" },
 ];
 
 interface Row {
@@ -47,12 +45,11 @@ async function fetchAllMerchants(): Promise<Row[]> {
   return out;
 }
 
-function entry(loc: string, lastmod: string, changefreq: string, priority: string) {
-  return `  <url>\n    <loc>${loc}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
+function entry(loc: string, lastmod: string | null, changefreq: string, priority: string) {
+  return `  <url>\n    <loc>${loc}</loc>\n${lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ""}    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
 }
 
 async function main() {
-  const now = new Date().toISOString();
   let merchants: Row[] = [];
   try {
     merchants = await fetchAllMerchants();
@@ -61,9 +58,9 @@ async function main() {
   }
 
   const lines: string[] = [];
-  for (const s of STATIC) lines.push(entry(`${BASE_URL}${s.path}`, now, s.changefreq, s.priority));
+  for (const s of STATIC) lines.push(entry(`${BASE_URL}${s.path}`, null, s.changefreq, s.priority));
   for (const m of merchants) {
-    const lastmod = m.updated_at || m.created_at || now;
+    const lastmod = m.updated_at || m.created_at || null;
     lines.push(entry(`${BASE_URL}/merchant/${m.id}`, lastmod, "weekly", "0.6"));
   }
 

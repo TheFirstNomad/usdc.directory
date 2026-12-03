@@ -4,7 +4,7 @@ const SITE = "https://usdc.directory";
 
 const STATIC_PATHS = [
   "/", "/about", "/submit", "/submit/ai-agent", "/insights",
-  "/acquire", "/license", "/map", "/ai-agents", "/api-docs",
+  "/map", "/ai-agents", "/api-docs",
 ];
 
 Deno.serve(async (req) => {
@@ -42,15 +42,14 @@ Deno.serve(async (req) => {
       if (data.length < PAGE) break;
     }
 
-    const now = new Date().toISOString();
     const urls: string[] = [];
 
     for (const p of STATIC_PATHS) {
-      urls.push(`<url><loc>${SITE}${p}</loc><lastmod>${now}</lastmod><changefreq>daily</changefreq><priority>${p === "/" ? "1.0" : "0.7"}</priority></url>`);
+      urls.push(`<url><loc>${SITE}${p}</loc><changefreq>daily</changefreq><priority>${p === "/" ? "1.0" : "0.7"}</priority></url>`);
     }
     for (const row of partners) {
-      const lastmod = row.updated_at || row.created_at || now;
-      urls.push(`<url><loc>${SITE}/merchant/${row.id}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>`);
+      const lastmod = row.updated_at || row.created_at;
+      urls.push(`<url><loc>${SITE}/merchant/${row.id}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}<changefreq>weekly</changefreq><priority>0.6</priority></url>`);
     }
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>

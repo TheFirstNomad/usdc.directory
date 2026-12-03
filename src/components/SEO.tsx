@@ -7,6 +7,7 @@ interface SEOProps {
   type?: string;
   image?: string;
   jsonLd?: Record<string, any> | Record<string, any>[];
+  noindex?: boolean;
 }
 
 
@@ -25,6 +26,7 @@ const SEO = ({
   type = "website",
   image,
   jsonLd,
+  noindex = false,
 }: SEOProps) => {
   const fullTitle = title ? `${title} | ${SITE_NAME}` : DEFAULT_TITLE;
   const url = `${SITE_URL}${path}`;
@@ -72,7 +74,9 @@ const SEO = ({
   return (
     <Helmet>
       <title>{fullTitle}</title>
-      <link rel="canonical" href={url} />
+      <meta name="description" content={description} />
+      {noindex && <meta name="robots" content="noindex, follow" />}
+      {!noindex && <link rel="canonical" href={url} />}
 
       {/* Open Graph */}
       <meta property="og:title" content={fullTitle} />

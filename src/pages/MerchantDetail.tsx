@@ -147,11 +147,16 @@ const MerchantDetail = () => {
 
   
 
+  const primaryCategory = partner.categories?.[0];
+  const seoTitle = `${partner.name} accepts USDC${primaryCategory ? ` – ${primaryCategory}` : ""}${partner.region ? ` in ${partner.region}` : ""}`;
+  const rawDescription = `${partner.name} accepts USDC payments${partner.region ? ` (${partner.region})` : ""}. ${partner.description ?? ""}`.replace(/\s+/g, " ").trim();
+  const seoDescription = rawDescription.length > 155 ? `${rawDescription.slice(0, 152).trimEnd()}...` : rawDescription;
+
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <SEO
-        title={partner.name}
-        description={partner.description}
+        title={seoTitle}
+        description={seoDescription}
         path={`/merchant/${id}`}
         image={`https://ddhytszijvfejnymrwgd.supabase.co/functions/v1/og-agent?id=${id}`}
         jsonLd={{
@@ -163,6 +168,7 @@ const MerchantDetail = () => {
           logo: logoUrl,
           areaServed: partner.region,
           knowsAbout: partner.categories,
+          paymentAccepted: "USDC",
         }}
       />
 
