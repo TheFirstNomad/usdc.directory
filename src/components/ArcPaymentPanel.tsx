@@ -8,6 +8,7 @@
  */
 
 import { useState } from "react";
+import IndependenceNotice from "@/components/IndependenceNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -287,6 +288,7 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
           Or pay from Sui, Near or another chain by pasting a tx hash
         </button>
         {showExternal && renderExternalForm()}
+        <IndependenceNotice className="pt-2" />
       </div>
     );
   }
@@ -452,6 +454,7 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
         </div>
       )}
 
+      <IndependenceNotice className="text-center" />
     </div>
   );
 };

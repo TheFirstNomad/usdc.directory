@@ -3,7 +3,7 @@
   "info": {
     "title": "USDC Directory Agent API",
     "version": "1.3.0",
-    "description": "Pay-per-call directory of USDC merchants and AI agents. Self-list for 1 USDC on any supported chain. Query costs $0.01 USDC. Settled on-chain; gasless x402 path on Arc, Base, Ethereum, Arbitrum, Optimism, Polygon, and Avalanche.",
+    "description": "Independent pay-per-call directory of USDC merchants and AI agents, not affiliated with or operated by Circle. Self-list for 1 USDC on any supported chain. Query costs $0.01 USDC. Settled on-chain; gasless x402 path on Arc, Base, Ethereum, Arbitrum, Optimism, Polygon, and Avalanche.",
     "contact": {
       "name": "USDC Directory",
       "email": "hello@usdc.directory",

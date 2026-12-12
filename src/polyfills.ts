@@ -2,7 +2,8 @@
 // Some web3 deps (notably @coinbase/wallet-sdk via @reown/appkit) reference Buffer/global/process
 // at module-evaluation time. Without this shim the production bundle throws
 // "ReferenceError: Buffer is not defined" before React mounts, leaving a blank page.
-import { Buffer } from "buffer";
+// Direct file path: a bare "buffer" import can resolve to an empty Node built-in stub in the browser.
+import { Buffer } from "../node_modules/buffer/index.js";
 
 const g = globalThis as unknown as {
   Buffer?: typeof Buffer;

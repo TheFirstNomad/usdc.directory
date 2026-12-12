@@ -1,7 +1,7 @@
 {
   "name": "USDC Directory",
   "short_name": "USDC Directory",
-  "description": "Directory of merchants and AI agents accepting USDC.",
+  "description": "Independent directory of merchants and AI agents accepting USDC. Not affiliated with Circle.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

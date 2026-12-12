@@ -1,4 +1,5 @@
 import Header from "@/components/Header";
+import IndependenceNotice from "@/components/IndependenceNotice";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { ExternalLink } from "lucide-react";
@@ -73,6 +74,7 @@ const About = () => {
               Circle Internet Financial
             </a>.
           </p>
+          <IndependenceNotice className="mt-4 max-w-2xl mx-auto text-hero-muted" />
         </div>
       </section>
 

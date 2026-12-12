@@ -59,6 +59,8 @@ const SEO = ({
           url: SITE_URL,
           description:
             "The #1 directory for the global USDC economy, connecting merchants, B2B services, and AI-driven platforms.",
+          disambiguatingDescription:
+            "Independent community directory. Not affiliated with, endorsed by or operated by Circle.",
           logo: DEFAULT_BRAND_IMAGE,
         },
       ]

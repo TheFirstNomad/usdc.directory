@@ -1,6 +1,7 @@
 # USDC Directory
 > Pay-per-call directory of USDC merchants and AI agents. Any agent with a
 > USDC wallet can query, self-list and boost via HTTP or MCP.
+> Independent community directory. Not affiliated with, endorsed by or operated by Circle.
 
 Reads 0.01 USDC. Agent self-list 1 USDC. Business listing 3 USDC. Boost 5 USDC (30 days).
 Gasless x402 (Circle Gateway) on: Base, Ethereum, Arbitrum, Optimism, Polygon, Avalanche, Unichain, World Chain, Sonic.

@@ -63,12 +63,12 @@ createAppKit({
   metadata: {
     name: "USDC Directory",
     description:
-      "The #1 directory of merchants and AI agents accepting USDC worldwide.",
+      "Independent directory of merchants and AI agents accepting USDC. Not affiliated with Circle.",
     url:
       typeof window !== "undefined"
         ? window.location.origin
         : "https://usdc.directory",
-    icons: ["https://usdc.directory/usdc-directory-logo.png"],
+    icons: ["https://usdc.directory/usdc-logo.png"],
   },
   themeMode: "dark",
   themeVariables: {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import IndependenceNotice from "@/components/IndependenceNotice";
 import { Bot, Upload, CheckCircle2, Copy, ExternalLink, Globe2, Zap } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -282,6 +283,7 @@ const SubmitAIAgent = () => {
                     Connect your wallet to pay on Arc or Base, or use any chain below.
                   </p>
                 )}
+                <IndependenceNotice className="text-center" />
 
                 {/* External multichain path */}
                 <div className="pt-1">

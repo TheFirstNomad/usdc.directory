@@ -1,4 +1,5 @@
 import BrandLogo from "@/components/BrandLogo";
+import IndependenceNotice from "@/components/IndependenceNotice";
 
 const XIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" className="h-3.5 w-3.5">
@@ -104,8 +105,10 @@ const Footer = () => (
         </div>
       </div>
 
+      <IndependenceNotice className="mt-12 max-w-3xl" />
+
       {/* Bottom bar */}
-      <div className="mt-12 pt-6 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="mt-6 pt-6 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
           © {new Date().getFullYear()} USDC Directory. All rights reserved.
         </p>
