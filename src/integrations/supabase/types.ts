@@ -25,6 +25,7 @@ export type Database = {
           partner_name: string | null
           reason: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           admin_address: string
@@ -53,6 +54,7 @@ export type Database = {
           signature: string
           used_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_address: string
           signature: string
@@ -77,6 +79,7 @@ export type Database = {
           payment_id: string
           scheme: string
         }
+        ComputedFields: never
         Insert: {
           agent_wallet?: string | null
           amount_usdc: number
@@ -111,6 +114,7 @@ export type Database = {
           partner_id: string
           payment_id: string
         }
+        ComputedFields: never
         Insert: {
           amount_usdc: number
           chain: string
@@ -138,6 +142,7 @@ export type Database = {
           endpoint: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           bucket_key: string
           created_at?: string
@@ -166,6 +171,7 @@ export type Database = {
           status_code: number | null
           url: string
         }
+        ComputedFields: never
         Insert: {
           checked_at?: string
           duration_ms?: number | null
@@ -220,6 +226,7 @@ export type Database = {
           wallet_address: string | null
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           badge_nonce?: number
           badge_token_id?: number | null
@@ -291,6 +298,7 @@ export type Database = {
           wallet_address: string | null
           website: string
         }
+        ComputedFields: never
         Insert: {
           categories?: string[]
           company_name: string
@@ -357,6 +365,7 @@ export type Database = {
           settled_at: string | null
           tx_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_usdc: number
           chain: string
@@ -404,6 +413,7 @@ export type Database = {
           verified: boolean | null
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           boosted_until?: string | null
           categories?: string[] | null
@@ -444,9 +454,18 @@ export type Database = {
       }
     }
     Functions: {
-      cleanup_admin_sig_nonces: { Args: never; Returns: undefined }
-      cleanup_agent_rate_limits: { Args: never; Returns: undefined }
-      cleanup_deployment_checks: { Args: never; Returns: undefined }
+      cleanup_admin_sig_nonces: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_agent_rate_limits: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      cleanup_deployment_checks: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_my_listings: {
         Args: { _wallet_address: string }
         Returns: {
