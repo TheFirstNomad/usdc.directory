@@ -118,10 +118,9 @@ const Footer = () => (
             <span>All systems operational</span>
           </div>
           <span className="text-border select-none">|</span>
-          <a href="https://www.circle.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer"
-            className="hover:text-foreground transition-colors">Privacy</a>
-          <a href="https://www.circle.com/legal/terms-of-service" target="_blank" rel="noopener noreferrer"
-            className="hover:text-foreground transition-colors">Terms</a>
+          <a href="/privacy" className="hover:text-foreground transition-colors">Privacy</a>
+          <a href="/terms" className="hover:text-foreground transition-colors">Terms</a>
+          <a href="/fees" className="hover:text-foreground transition-colors">Fees</a>
         </div>
       </div>
 

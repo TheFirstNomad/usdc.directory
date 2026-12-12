@@ -5,12 +5,14 @@
  * `sendTransaction`, then appends our ERC-8021 suffix so the transfer's
  * "Input Data" is attributed to our builder code on base.dev / BaseScan.
  *
- * Arc Mainnet payments continue to flow through Circle App Kit (kit.send) —
- * this helper is Base-mainnet only.
+ * This helper is Base-mainnet only; other chains use a plain transfer
+ * (see hooks/useUsdcTransfer).
  */
 import { encodeFunctionData, parseUnits } from "viem";
 import { withAttribution, DATA_SUFFIX } from "@/lib/builderCode";
-import { TREASURY_ADDRESS } from "@/lib/arcAppKit";
+import { EVM_TREASURY } from "@/lib/multichainPayments";
+
+const TREASURY_ADDRESS = EVM_TREASURY as `0x${string}`;
 
 const ERC20_TRANSFER_ABI = [
   {

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { useAppKitAccount, useAppKitProvider } from "@reown/appkit/react";
+import { useAppKitAccount } from "@reown/appkit/react";
 import { useAppKit } from "@reown/appkit/react";
 import SEO from "@/components/SEO";
 import Header from "@/components/Header";
@@ -10,7 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { Wallet, Pencil, ExternalLink, Plus, Zap } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { createViemAdapterFromWallet, payBoostFee } from "@/lib/arcAppKit";
+import { FEE_BOOST_USDC } from "@/lib/listingFees";
+import { useUsdcTransfer } from "@/hooks/useUsdcTransfer";
 
 interface ListingItem {
   id: string;
@@ -24,11 +25,13 @@ interface ListingItem {
 
 const MyListings = () => {
   const { address, isConnected } = useAppKitAccount();
-  const { walletProvider } = useAppKitProvider<unknown>("eip155") as { walletProvider: unknown };
+  const sendUsdc = useUsdcTransfer();
   const { open } = useAppKit();
   const [listings, setListings] = useState<ListingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [boosting, setBoosting] = useState<string | null>(null);
+  // A boost payment that confirmed on-chain but was not applied yet (retry without paying again).
+  const [unappliedBoost, setUnappliedBoost] = useState<{ listingId: string; txHash: string } | null>(null);
 
   useEffect(() => {
     if (!isConnected || !address) {
@@ -57,31 +60,52 @@ const MyListings = () => {
     })();
   }, [isConnected, address]);
 
+  const applyBoost = async (listing: ListingItem, txHash: string) => {
+    const { data, error } = await supabase.functions.invoke("boost-listing", {
+      body: {
+        partner_id: listing.id,
+        wallet_address: address!.toLowerCase(),
+        payment_tx: txHash,
+        chain: "arc",
+      },
+    });
+    if (error) {
+      // Non-2xx replies carry the server's message in the response body.
+      let detail: string | undefined;
+      try {
+        detail = ((await (error as { context?: Response }).context?.json()) as { error?: string } | undefined)?.error;
+      } catch { /* body not JSON */ }
+      throw new Error(detail ?? error.message);
+    }
+    setUnappliedBoost(null);
+    toast({ title: "Boosted!", description: `${listing.name} featured for 30 days.` });
+    setListings((prev) =>
+      prev.map((l) => (l.id === listing.id ? { ...l, boosted_until: (data as { boosted_until?: string })?.boosted_until } : l)),
+    );
+  };
+
   const handleBoost = async (listing: ListingItem) => {
-    if (!walletProvider || !address) {
+    if (!address) {
       toast({ title: "Connect your wallet first", variant: "destructive" });
       return;
     }
     setBoosting(listing.id);
+    // Reuse a payment that already confirmed for this listing instead of charging again.
+    let txHash = unappliedBoost?.listingId === listing.id ? unappliedBoost.txHash : null;
     try {
-      const adapter = await createViemAdapterFromWallet(walletProvider);
-      const { txHash } = await payBoostFee(adapter, 5042);
-      const { data, error } = await supabase.functions.invoke("boost-listing", {
-        body: {
-          partner_id: listing.id,
-          wallet_address: address.toLowerCase(),
-          payment_tx: txHash,
-          chain: "arc",
-        },
-      });
-      if (error) throw error;
-      toast({ title: "⚡ Boosted!", description: `${listing.name} featured for 30 days.` });
-      setListings((prev) =>
-        prev.map((l) => (l.id === listing.id ? { ...l, boosted_until: (data as any)?.boosted_until } : l))
-      );
+      if (!txHash) {
+        txHash = await sendUsdc({ account: address, chainId: 5042, amountUsdc: String(FEE_BOOST_USDC) });
+        setUnappliedBoost({ listingId: listing.id, txHash });
+      }
+      await applyBoost(listing, txHash);
     } catch (err) {
       console.error("Boost failed:", err);
-      toast({ title: "Boost failed", description: err instanceof Error ? err.message : "Try again", variant: "destructive" });
+      const msg = err instanceof Error ? err.message : "Try again";
+      toast({
+        title: txHash ? "Payment sent, boost not applied yet" : "Boost failed",
+        description: txHash ? `${msg}. Tap Boost again to retry; you will not be charged twice. Tx: ${txHash}` : msg,
+        variant: "destructive",
+      });
     } finally {
       setBoosting(null);
     }
@@ -177,10 +201,10 @@ const MyListings = () => {
                       onClick={() => handleBoost(listing)}
                       disabled={boosting === listing.id}
                       className="border-amber-400/40 text-amber-500 hover:bg-amber-400/10 hover:text-amber-500"
-                      aria-label={`Boost ${listing.name} for 5 USDC`}
+                      aria-label={`Boost ${listing.name} for ${FEE_BOOST_USDC} USDC`}
                     >
                       <Zap className="h-4 w-4 mr-1" />
-                      {boosting === listing.id ? "Boosting…" : "Boost 5 USDC"}
+                      {boosting === listing.id ? "Boosting…" : unappliedBoost?.listingId === listing.id ? "Retry boost" : `Boost ${FEE_BOOST_USDC} USDC`}
                     </Button>
                   )}
                   <Link to={`/merchant/${listing.id}`} aria-label={`View ${listing.name}`}>

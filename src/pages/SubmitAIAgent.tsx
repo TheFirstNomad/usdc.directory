@@ -8,11 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { useAppKitAccount, useAppKitProvider } from "@reown/appkit/react";
+import { useAppKitAccount } from "@reown/appkit/react";
 import { useSendTransaction, useChainId, useSwitchChain, usePublicClient } from "wagmi";
 import { buildBaseUsdcTransferCalldata, BASE_CHAIN_ID } from "@/lib/basePayment";
-import { PAYMENT_CHAINS, getChain, LISTING_FEE_USDC } from "@/lib/multichainPayments";
-import { createViemAdapterFromWallet, payListingFee } from "@/lib/arcAppKit";
+import { PAYMENT_CHAINS, getChain } from "@/lib/multichainPayments";
+import { FEE_AGENT_USDC } from "@/lib/listingFees";
+import { useUsdcTransfer } from "@/hooks/useUsdcTransfer";
 
 const ARC_CHAIN_ID = 5042 as const;
 
@@ -20,7 +21,6 @@ const CAPABILITIES = ["payments", "search", "trading", "content", "data", "autom
 
 const SubmitAIAgent = () => {
   const { address, isConnected } = useAppKitAccount();
-  const { walletProvider } = useAppKitProvider("eip155") as { walletProvider?: unknown };
   const [agentName, setAgentName] = useState("");
   const [walletAddress, setWalletAddress] = useState("");
   const [website, setWebsite] = useState("");
@@ -38,6 +38,7 @@ const SubmitAIAgent = () => {
   const [externalTx, setExternalTx] = useState("");
   const [submittingExternal, setSubmittingExternal] = useState(false);
 
+  const sendUsdc = useUsdcTransfer();
   const { sendTransactionAsync } = useSendTransaction();
   const basePublicClient = usePublicClient({ chainId: BASE_CHAIN_ID });
   const walletChainId = useChainId();
@@ -97,14 +98,27 @@ const SubmitAIAgent = () => {
     if ((data as Record<string, string>)?.error) throw new Error((data as Record<string, string>).error);
   };
 
+  // Money has moved but the listing was not saved: keep the tx hash visible and
+  // pre-filled in the paste-a-hash form so the user can retry without paying again.
+  const recoverAfterPayment = (chain: string, hash: string, err: unknown) => {
+    setExternalChainKey(chain);
+    setExternalTx(hash);
+    setShowExternal(true);
+    toast.error(
+      `Payment sent (tx ${hash.slice(0, 10)}…) but the listing was not saved: ${(err as Error).message}. Press "Verify" below to retry; you will not be charged again.`,
+      { duration: 12000 },
+    );
+  };
+
   const handlePayOnBase = async () => {
     if (!validateFields()) return;
     if (!isConnected || !address) { toast.error("Connect your wallet first"); return; }
     setPaying(true);
+    let hash: `0x${string}` | null = null;
     try {
       if (walletChainId !== BASE_CHAIN_ID) await switchChainAsync({ chainId: BASE_CHAIN_ID });
-      const debug = buildBaseUsdcTransferCalldata(LISTING_FEE_USDC);
-      const hash = await sendTransactionAsync({
+      const debug = buildBaseUsdcTransferCalldata(String(FEE_AGENT_USDC));
+      hash = await sendTransactionAsync({
         to: debug.to, data: debug.attributed,
         account: address as `0x${string}`,
         chainId: BASE_CHAIN_ID, value: 0n,
@@ -114,22 +128,24 @@ const SubmitAIAgent = () => {
       setSuccess({ txHash: hash, chain: "base" });
       toast.success("AI Agent listed on Base!");
     } catch (err: unknown) {
-      toast.error((err as Error).message || "Payment failed on Base");
+      if (hash) recoverAfterPayment("base", hash, err);
+      else toast.error((err as Error).message || "Payment failed on Base");
     } finally { setPaying(false); }
   };
 
   const handlePayOnArc = async () => {
     if (!validateFields()) return;
-    if (!isConnected || !address || !walletProvider) { toast.error("Connect your wallet first"); return; }
+    if (!isConnected || !address) { toast.error("Connect your wallet first"); return; }
     setPayingArc(true);
+    let hash: `0x${string}` | null = null;
     try {
-      const adapter = await createViemAdapterFromWallet(walletProvider);
-      const { txHash } = await payListingFee(adapter, ARC_CHAIN_ID, LISTING_FEE_USDC);
-      await submitToBackend("arc", txHash, address);
-      setSuccess({ txHash, chain: "arc" });
+      hash = await sendUsdc({ account: address, chainId: ARC_CHAIN_ID, amountUsdc: String(FEE_AGENT_USDC) });
+      await submitToBackend("arc", hash, address);
+      setSuccess({ txHash: hash, chain: "arc" });
       toast.success("AI Agent listed on Arc!");
     } catch (err: unknown) {
-      toast.error((err as Error).message || "Payment failed on Arc");
+      if (hash) recoverAfterPayment("arc", hash, err);
+      else toast.error((err as Error).message || "Payment failed on Arc");
     } finally { setPayingArc(false); }
   };
 

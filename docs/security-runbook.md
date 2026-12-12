@@ -1,0 +1,31 @@
+# Security runbook
+
+Why this exists: MetaMask (via Blockaid) flags usdc.directory as a wallet drainer. The code review found no drainer behaviour (no approvals, permits or typed-data signatures; payments are a plain USDC transfer). The flag is a domain reputation verdict. This runbook covers what only the site owner can check and keep healthy.
+
+## Domain (usdc.directory)
+- Registrar: Unstoppable Domains. Registered 2026-02-11 on a one-year term, expires **2027-02-11**. Renew for several years.
+- Turn on the registrar's transfer lock and DNSSEC (Cloudflare provides the DS record).
+- Protect the registrar, Cloudflare, GitHub and Lovable accounts with hardware-key or passkey 2FA.
+- Cloudflare: review Workers, Transform/Redirect rules and Page Rules for anything that injects scripts or rewrites responses.
+
+## Does the live site match the repo?
+1. `curl -s https://usdc.directory | grep -o 'src="[^"]*"'` lists the scripts.
+2. Download each one and compare its hash with a local `bun run build` of the same commit.
+3. Any script not produced by the build is a red flag; stop and investigate.
+
+## Keys and wallets
+- The fee wallet `0x13FA...4D7c` is also the admin sign-in wallet. Prefer a multisig (Safe) for receiving fees and a separate wallet for admin sign-in. Changing wallet addresses in code needs the owner's explicit approval.
+- Rotate the Circle kit key (`ARC_KIT_KEY`, a server secret) if it was ever exposed. The client no longer reads any `VITE_ARC_KIT_KEY`.
+- Review GitHub collaborators, deploy keys and tokens, and Lovable members and connected apps.
+
+## Unused backend function
+`circle-proxy` is no longer called by the site (listing, boost and agent payments are plain USDC transfers). It is owner-only, but you can delete the deployed function to shrink the attack surface.
+
+## Failed boosts: find affected users
+Before this fix the My Listings boost button sent 5 USDC while the server required 25, so those boosts were rejected after payment. To find them, list incoming 5 USDC transfers to the EVM treasury on Arc and compare with `agent_boosts.payment_id`; any 5 USDC transfer with no matching boost and a sender that owns a listing is a candidate for a refund or a manual boost.
+Agent listings also charged 3 USDC from the UI while advertising 1 USDC; the extra 2 USDC from those payments can be refunded.
+
+## Reputation reports
+- Blockaid: https://report.blockaid.io/verifiedProject and https://report.blockaid.io/mistake
+- Reply on the existing Blockaid ticket with links to /fees, /privacy, /terms and example listing transaction hashes.
+- Check status: `curl "https://dapp-scanning.api.cx.metamask.io/scan?url=https://usdc.directory"` (cleared when `recommendedAction` is `NONE`).

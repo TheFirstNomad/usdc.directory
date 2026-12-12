@@ -29,6 +29,9 @@ const AdminFeatured = lazy(() => import("./pages/AdminFeatured.tsx"));
 const AdminListings = lazy(() => import("./pages/AdminListings.tsx"));
 const DeploymentStatus = lazy(() => import("./pages/DeploymentStatus.tsx"));
 const Leaderboard = lazy(() => import("./pages/Leaderboard.tsx"));
+const Privacy = lazy(() => import("./pages/Privacy.tsx"));
+const Terms = lazy(() => import("./pages/Terms.tsx"));
+const Fees = lazy(() => import("./pages/Fees.tsx"));
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 const HealthCheck = lazy(() => import("./components/HealthCheck.tsx"));
 
@@ -69,6 +72,9 @@ const App = () => (
               <Route path="/admin/listings" element={<AdminGuard><AdminListings /></AdminGuard>} />
               <Route path="/deployment-status" element={<DeploymentStatus />} />
               <Route path="/leaderboard" element={<Leaderboard />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="/fees" element={<Fees />} />
               <Route path="/admin/health" element={<AdminGuard><HealthCheck /></AdminGuard>} />
               <Route path="*" element={<NotFound />} />
             </Routes>
