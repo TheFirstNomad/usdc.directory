@@ -55,10 +55,13 @@ async function callTool(sb: any, id: unknown, params: any, hdr: Hdr) {
   }
 
   const paymentOffered = !!(meta["x402/payment"] ?? hdr.xPayment ?? meta["x402/txHash"] ?? hdr.txHash);
+  let boostOwner: string | undefined;
   if (tool.route === "boost" && paymentOffered) {
     // Reject unknown / non-agent targets before taking any payment.
-    const bad = await precheckBoost(sb, String(args.id).trim());
-    if (bad) return rpcError(id, -32602, bad.body?.error ?? "invalid boost target");
+    // Only the listing's owner wallet may pay for its boost.
+    const pre = await precheckBoost(sb, String(args.id).trim());
+    if (!pre.ok) return rpcError(id, -32602, pre.result.body?.error ?? "invalid boost target");
+    boostOwner = pre.owner;
   }
 
   const g = await gatePayment(sb, {
@@ -67,7 +70,7 @@ async function callTool(sb: any, id: unknown, params: any, hdr: Hdr) {
     chain: meta["x402/chain"] ?? hdr.chain,
     signer: meta["x402/signer"] ?? hdr.signer,
     ip: hdr.ip,
-  }, tool.route, resourceFor(path), path);
+  }, tool.route, resourceFor(path), path, boostOwner === undefined ? {} : { requirePayer: boostOwner });
   if (!g.ok) {
     if (g.status === 402) return rpcError(id, 402, g.body?.error ?? "Payment required", g.body);
     return rpcError(id, g.status, g.body?.error ?? "error", g.body);

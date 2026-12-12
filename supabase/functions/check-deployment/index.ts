@@ -49,14 +49,43 @@ function isAllowedUrl(raw: string): boolean {
   );
 }
 
+const MONITORED_URL = "https://usdc.directory";
+const MAX_REDIRECTS = 3;
+/** The monitor runs every 5 minutes; history accepts at most one row per this window. */
+const MIN_SAVE_INTERVAL_MS = 4 * 60 * 1000;
+
+/**
+ * History only ever holds checks of the monitored site, at most one per
+ * monitor interval, so public calls cannot flood it or push real entries out.
+ */
+// deno-lint-ignore no-explicit-any
+async function saveCheck(supabase: any, record: Record<string, unknown>): Promise<void> {
+  if (record.url !== MONITORED_URL) return;
+  const since = new Date(Date.now() - MIN_SAVE_INTERVAL_MS).toISOString();
+  const { count, error: countError } = await supabase
+    .from("deployment_checks")
+    .select("id", { count: "exact", head: true })
+    .gte("checked_at", since);
+  if (countError || (count ?? 0) > 0) return;
+  const { error: insertError } = await supabase.from("deployment_checks").insert(record);
+  if (insertError) console.error("Insert failed:", insertError.message);
+  // Opportunistic cleanup of old rows (caps table growth).
+  supabase.rpc("cleanup_deployment_checks").then(() => {}).catch(() => {});
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   const startedAt = Date.now();
-  let target = "https://usdc.directory";
+  let target = MONITORED_URL;
 
   try {
-    if (req.method === "POST") {
+    // Only the owner (valid admin pass) may choose which allowlisted URL is checked.
+    const pass = req.headers.get("x-admin-session") ?? "";
+    const isAdmin = pass
+      ? await verifyAdminSessionToken(Deno.env.get("ADMIN_SESSION_SECRET") ?? "", pass, OWNER)
+      : false;
+    if (req.method === "POST" && isAdmin) {
       const body = await req.json().catch(() => ({}));
       if (body?.url && typeof body.url === "string") target = body.url;
     }
@@ -71,11 +100,29 @@ Deno.serve(async (req) => {
     // Bound the upstream request so a slow target can't hold the isolate open.
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), 8_000);
-    const res = await fetch(target, {
-      headers: { "User-Agent": "Mozilla/5.0 (DeploymentStatusBot)" },
-      redirect: "follow",
-      signal: ac.signal,
-    });
+    // Redirects are followed by hand so every hop is re-checked against the allowlist.
+    let res: Response;
+    let current = target;
+    for (let hop = 0; ; hop++) {
+      res = await fetch(current, {
+        headers: { "User-Agent": "Mozilla/5.0 (DeploymentStatusBot)" },
+        redirect: "manual",
+        signal: ac.signal,
+      });
+      if (res.status < 300 || res.status >= 400) break;
+      const location = res.headers.get("location");
+      await res.body?.cancel();
+      if (!location) break;
+      const next = new URL(location, current).toString();
+      if (hop >= MAX_REDIRECTS || !isAllowedUrl(next)) {
+        clearTimeout(timer);
+        return new Response(
+          JSON.stringify({ error: "Redirect target not in allowlist" }),
+          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      current = next;
+    }
     clearTimeout(timer);
     const html = await res.text();
     const durationMs = Date.now() - startedAt;
@@ -105,18 +152,10 @@ Deno.serve(async (req) => {
     };
 
     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
-    const { error: insertError } = await supabase.from("deployment_checks").insert(record);
-    if (insertError) console.error("Insert failed:", insertError.message);
-
-    // Opportunistic cleanup of old rows (caps table growth).
-    supabase.rpc("cleanup_deployment_checks").then(() => {}).catch(() => {});
+    await saveCheck(supabase, record);
 
     // History is not client-readable (RLS denies anon/authenticated); serve it here.
     // Only the owner (valid admin pass) receives check history.
-    const pass = req.headers.get("x-admin-session") ?? "";
-    const isAdmin = pass
-      ? await verifyAdminSessionToken(Deno.env.get("ADMIN_SESSION_SECRET") ?? "", pass, OWNER)
-      : false;
     const { data: history } = isAdmin
       ? await supabase
         .from("deployment_checks")
@@ -138,11 +177,11 @@ Deno.serve(async (req) => {
     const message = e instanceof Error ? e.message : String(e);
     try {
       const supabase = createClient(SUPABASE_URL, SERVICE_ROLE);
-      await supabase.from("deployment_checks").insert({
+      await saveCheck(supabase, {
         url: target,
         mount_success: false,
         duration_ms: Date.now() - startedAt,
-        error: message,
+        error: message.slice(0, 300),
       });
     } catch (_) { /* swallow */ }
 

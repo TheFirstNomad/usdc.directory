@@ -4,24 +4,22 @@
  * custom domains.
  *
  * Hardened:
- *  - the bearer token must be a genuine project-issued token (signature
- *    verified server-side), not just any string that starts with "Bearer ";
- *  - per-caller quota so the ARC_KIT_KEY budget cannot be drained;
+ *  - owner only: a valid admin pass is required, so the ARC_KIT_KEY can
+ *    never be used by the public;
  *  - the path is locked to /v1/stablecoinKits/*.
  */
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { validateCirclePath, ALLOWED_METHODS } from "../_shared/proxy-path.ts";
-import { clientIp } from "../_shared/input-safety.ts";
+import { verifyAdminSessionToken } from "../_shared/admin-session.ts";
+
+const OWNER = "0x13fa78ab20762c8f49b58d44dbc177a2adb94d7c";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-admin-session, x-admin-address",
 };
 
 const CIRCLE_BASE = "https://api.circle.com";
-const RATE_LIMIT_MAX = 60; // requests per window
-const RATE_WINDOW_MS = 60_000;
 
 const unauthorized = () =>
   new Response(JSON.stringify({ error: "Unauthorized" }), {
@@ -34,51 +32,17 @@ Deno.serve(async (req) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  const authHeader = req.headers.get("Authorization") || "";
-  if (!authHeader.startsWith("Bearer ")) return unauthorized();
-  const token = authHeader.slice("Bearer ".length).trim();
-  if (!token) return unauthorized();
-
-  const admin = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  );
-
-  // Verify the token is really issued by this project (signature + expiry).
-  // Both signed-in user tokens and the app's own client token are accepted,
-  // anything forged or from another project is rejected.
-  const anonClient = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_ANON_KEY")!,
-  );
-  const { data: claimsData, error: claimsError } = await anonClient.auth.getClaims(token);
-  if (claimsError || !claimsData?.claims) {
-    console.warn("[circle-proxy] rejected caller: token failed verification");
+  // Owner only: the request must carry a valid admin pass (issued by
+  // admin-session after one owner-wallet signature). The app's public token is
+  // not enough, because anyone can copy it out of the website.
+  const pass = req.headers.get("x-admin-session") ?? "";
+  const isOwner = pass
+    ? await verifyAdminSessionToken(Deno.env.get("ADMIN_SESSION_SECRET") ?? "", pass, OWNER)
+    : false;
+  if (!isOwner) {
+    console.warn("[circle-proxy] rejected caller: no valid admin pass");
     return unauthorized();
   }
-
-  // Per-caller quota (subject when signed in, otherwise client IP).
-  const subject =
-    (claimsData.claims as Record<string, unknown>).sub as string | undefined;
-  const ip = clientIp(req.headers);
-  const bucketKey = `circle-proxy:${subject ?? ip}`;
-  const since = new Date(Date.now() - RATE_WINDOW_MS).toISOString();
-
-  const { count } = await admin
-    .from("agent_rate_limits")
-    .select("id", { count: "exact", head: true })
-    .eq("bucket_key", bucketKey)
-    .eq("endpoint", "circle-proxy")
-    .gte("created_at", since);
-
-  if ((count ?? 0) >= RATE_LIMIT_MAX) {
-    return new Response(
-      JSON.stringify({ error: "Too many requests. Please retry in a moment." }),
-      { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  }
-  await admin.from("agent_rate_limits").insert({ bucket_key: bucketKey, endpoint: "circle-proxy" });
-
 
   try {
     const kitKey = Deno.env.get("ARC_KIT_KEY");

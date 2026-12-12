@@ -340,7 +340,24 @@ export function decodePayment(x: string | Record<string, unknown>): any | null {
   catch { return null; }
 }
 
-export async function gatePayment(sb: Sb, p: PaymentInput, route: RouteKey, resource: string, endpoint: string): Promise<GateOk | GateFail> {
+/** True when two wallet strings are the same account (EVM addresses compare case-insensitively). */
+export function sameWallet(a: unknown, b: unknown): boolean {
+  const x = String(a ?? "").trim(), y = String(b ?? "").trim();
+  if (!x || !y) return false;
+  if (ADDR_RE.test(x) && ADDR_RE.test(y)) return x.toLowerCase() === y.toLowerCase();
+  return x === y;
+}
+
+/**
+ * `requirePayer`: when set, the verified paying wallet must be this wallet. The
+ * check runs after the payment is verified but BEFORE it is claimed or settled,
+ * so a payment from the wrong wallet is refused without being consumed.
+ */
+export type GateOptions = { requirePayer?: string };
+const NOT_OWNER: GateFail = { ok: false, status: 403, body: { error: "the paying wallet is not the owner of this listing; the payment was not used" } };
+
+export async function gatePayment(sb: Sb, p: PaymentInput, route: RouteKey, resource: string, endpoint: string, opts: GateOptions = {}): Promise<GateOk | GateFail> {
+  const payerAllowed = (payer: unknown) => opts.requirePayer === undefined || sameWallet(payer, opts.requirePayer);
   const amount = ROUTES[route].amount;
   const method = ROUTES[route].method;
   const fail402 = (reason?: string): GateFail => ({ ok: false, status: 402, body: paymentRequirements(route, resource, reason) });
@@ -370,6 +387,7 @@ export async function gatePayment(sb: Sb, p: PaymentInput, route: RouteKey, reso
     // Verify first (cheap to reject), then consume the transaction atomically.
     const v = await verifyUsdcPayment(network, txHash, amount, { signerHint: p.signer ?? undefined });
     if (!v.ok) return fail402(`payment invalid: ${v.error}`);
+    if (!payerAllowed(v.payer)) return NOT_OWNER;
     const claim = await claimPayment(sb, network, txHash, `api:${endpoint}`);
     if (!claim.ok) {
       return claim.reason === "used"
@@ -403,6 +421,7 @@ export async function gatePayment(sb: Sb, p: PaymentInput, route: RouteKey, reso
     if (!ver?.isValid) return fail402(`gateway verify failed: ${ver?.invalidReason ?? ver?.message ?? "invalid"}`);
 
     const payer = String(ver.payer ?? auth.from).toLowerCase();
+    if (!payerAllowed(payer)) return NOT_OWNER;
     const { error: nonceErr } = await sb.from("x402_nonces").insert({ chain: network, nonce: auth.nonce, payer, endpoint, amount_usdc: amount.toString() });
     if (nonceErr) return { ok: false, status: 409, body: { error: "x402 nonce already used" } };
 
@@ -421,6 +440,7 @@ export async function gatePayment(sb: Sb, p: PaymentInput, route: RouteKey, reso
   // Legacy direct EIP-3009 path
   const v = await verifyEip3009(parsed, amount);
   if (!v.ok) return fail402(v.reason);
+  if (!payerAllowed(v.payer)) return NOT_OWNER;
   const { error: nonceErr } = await sb.from("x402_nonces").insert({ chain: v.network, nonce: v.nonce, payer: v.payer, endpoint, amount_usdc: amount.toString() });
   if (nonceErr) return { ok: false, status: 409, body: { error: "x402 nonce already used" } };
   const settled = await settleEip3009(v.chainId, v.auth, v.signature);
@@ -575,17 +595,19 @@ export async function selfListAgent(sb: Sb, v: SelfListInput, gate: GateOk): Pro
 
 /**
  * Checks a boost target BEFORE any payment is taken, so a bad id never costs the caller.
- * Returns an error result, or null when the listing can be boosted.
+ * Returns the listing's owner wallet (only that wallet may pay for the boost), or an error result.
  */
-export async function precheckBoost(sb: Sb, id: string): Promise<OpResult | null> {
-  const { data, error } = await sb.from("partners").select("id, categories, payment_status")
+export async function precheckBoost(sb: Sb, id: string): Promise<{ ok: true; owner: string } | { ok: false; result: OpResult }> {
+  const { data, error } = await sb.from("partners").select("id, categories, payment_status, wallet_address")
     .eq("id", id).in("payment_status", ["confirmed", "finished", "sending"]).maybeSingle();
-  if (error) return { status: 500, body: { error: "lookup failed" } };
-  if (!data) return { status: 404, body: { error: "agent not found" } };
+  if (error) return { ok: false, result: { status: 500, body: { error: "lookup failed" } } };
+  if (!data) return { ok: false, result: { status: 404, body: { error: "agent not found" } } };
   if (!Array.isArray(data.categories) || !data.categories.includes("AI Agents")) {
-    return { status: 400, body: { error: "only AI agent listings can be boosted through this API" } };
+    return { ok: false, result: { status: 400, body: { error: "only AI agent listings can be boosted through this API" } } };
   }
-  return null;
+  const owner = String(data.wallet_address ?? "").trim();
+  if (!owner) return { ok: false, result: { status: 403, body: { error: "this listing has no owner wallet, so it cannot be boosted through this API" } } };
+  return { ok: true, owner };
 }
 
 export async function boostAgent(sb: Sb, id: string, gate: GateOk): Promise<OpResult> {

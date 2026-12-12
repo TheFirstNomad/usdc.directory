@@ -11,6 +11,7 @@
 
 import { createViemAdapterFromProvider } from "@circle-fin/adapter-viem-v2";
 import type { AppKit } from "@circle-fin/app-kit";
+import { getStoredAdminHeaders } from "@/lib/adminAuth";
 
 // ── Kit Key (from env only — never hardcoded) ────────────────────────
 export const ARC_KIT_KEY: string = import.meta.env.VITE_ARC_KIT_KEY ?? "";
@@ -256,6 +257,19 @@ if (typeof globalThis !== "undefined" && !globalThis.__circleProxyInstalled && P
 
     const u = new URL(url);
     const path = u.pathname + u.search;
+
+    // The Circle service is owner-only (it uses a private key on the server).
+    // The kit's optional usage log is answered locally so payments never wait on it.
+    if (u.pathname === "/v1/stablecoinKits/logs") {
+      return new Response(null, { status: 204 });
+    }
+    const adminHeaders = getStoredAdminHeaders();
+    if (!adminHeaders) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     
     // Extract method and body safely
     let method = "GET";
@@ -282,6 +296,7 @@ if (typeof globalThis !== "undefined" && !globalThis.__circleProxyInstalled && P
             "Content-Type": "application/json",
             Authorization: `Bearer ${SUPABASE_ANON}`,
             apikey: SUPABASE_ANON,
+            ...adminHeaders,
           },
           body: JSON.stringify({ method, path, body }),
         });

@@ -99,11 +99,15 @@ async function handle(req: Request, sb: any): Promise<Response> {
     const boost = path.match(/^\/agents\/([0-9a-f-]{36})\/boost$/i);
     if (method === "POST" && boost && UUID_RE.test(boost[1])) {
       // Reject unknown / non-agent targets before taking any payment.
+      // Only the listing's owner wallet may pay for its boost.
+      let owner: string | undefined;
       if (payment.xPayment || payment.txHash) {
-        const bad = await precheckBoost(sb, boost[1]);
-        if (bad) return json(bad.body, bad.status);
+        const pre = await precheckBoost(sb, boost[1]);
+        if (!pre.ok) return json(pre.result.body, pre.result.status);
+        owner = pre.owner;
       }
-      const g = await gate("boost", path); if (!g.ok) return failResponse(g);
+      const g = await gatePayment(sb, payment, "boost", resource, path, owner === undefined ? {} : { requirePayer: owner });
+      if (!g.ok) return failResponse(g);
       return send(await boostAgent(sb, boost[1], g), g);
     }
     if (method === "GET" && path === "/") {

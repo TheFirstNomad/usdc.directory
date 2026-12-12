@@ -159,3 +159,39 @@ Deno.test("malformed legacy authorization is a 402, not a crash", async () => {
   assertEquals(g.ok, false);
   if (!g.ok) assertEquals(g.status, 402);
 });
+
+// ── Boost: only the listing owner's wallet may pay ───────────────────────────
+const OWNER_WALLET = "0x1111111111111111111111111111111111111111";
+const OTHER_WALLET = "0x2222222222222222222222222222222222222222";
+const boostPayload = (from: string, nonce: string) => ({
+  x402Version: 2,
+  accepted: { network: "eip155:8453" },
+  payload: { signature: "0xsig", authorization: { from, to: TREASURY, value: "5000000", validAfter: "0", validBefore: "9999999999", nonce } },
+});
+
+Deno.test("boost paid by a wallet that does not own the listing is refused and not settled", async () => {
+  const calls: string[] = [];
+  const orig = gatewayClient.post;
+  gatewayClient.post = (path: string) => {
+    calls.push(path);
+    return Promise.resolve(path.endsWith("verify") ? { isValid: true, payer: OTHER_WALLET } : { success: true, transaction: "0xtx" });
+  };
+  try {
+    const db = mockDb();
+    const g = await gatePayment(db, { xPayment: btoa(JSON.stringify(boostPayload(OTHER_WALLET, "0xb1"))) }, "boost", resourceFor("/agents/x/boost"), "/agents/x/boost", { requirePayer: OWNER_WALLET });
+    assertEquals(g.ok, false);
+    if (!g.ok) assertEquals(g.status, 403);
+    assertEquals(calls, ["/v1/x402/verify"]); // never settled
+    assertEquals(db.log.filter((l) => l.table !== "agent_rate_limits").length, 0);
+  } finally { gatewayClient.post = orig; }
+});
+
+Deno.test("boost paid by the listing owner's wallet is accepted (address case ignored)", async () => {
+  const orig = gatewayClient.post;
+  gatewayClient.post = (path: string) =>
+    Promise.resolve(path.endsWith("verify") ? { isValid: true, payer: OWNER_WALLET } : { success: true, transaction: "0xtx" });
+  try {
+    const g = await gatePayment(mockDb(), { xPayment: btoa(JSON.stringify(boostPayload(OWNER_WALLET, "0xb2"))) }, "boost", resourceFor("/agents/x/boost"), "/agents/x/boost", { requirePayer: OWNER_WALLET.toUpperCase().replace("0X", "0x") });
+    assertEquals(g.ok, true);
+  } finally { gatewayClient.post = orig; }
+});

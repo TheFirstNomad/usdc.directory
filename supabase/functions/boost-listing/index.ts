@@ -54,13 +54,8 @@ serve(async (req) => {
       .single();
     if (pErr || !partner) return json({ error: "Listing not found" }, 404);
 
-    // Cheap early rejection of an already-used boost payment.
-    const { data: existing } = await supabase
-      .from("agent_boosts")
-      .select("id")
-      .eq("payment_id", payment_tx)
-      .maybeSingle();
-    if (existing) return json({ error: "This payment has already been used for a boost" }, 409);
+    // Whether a payment was already used is only revealed after the payment is
+    // verified and the payer is proven to own this listing (claimPayment below).
 
     // Active featured slots, not counting this listing (it may already hold one).
     const countActive = async () => {
