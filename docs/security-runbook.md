@@ -18,8 +18,17 @@ Why this exists: MetaMask (via Blockaid) flags usdc.directory as a wallet draine
 - Rotate the Circle kit key (`ARC_KIT_KEY`, a server secret) if it was ever exposed. The client no longer reads any `VITE_ARC_KIT_KEY`.
 - Review GitHub collaborators, deploy keys and tokens, and Lovable members and connected apps.
 
-## Unused backend function
-`circle-proxy` is no longer called by the site (listing, boost and agent payments are plain USDC transfers). It is owner-only, but you can delete the deployed function to shrink the attack surface.
+## Removed backend function: circle-proxy
+`circle-proxy` (and its config entry and path helper) was removed from the repo because nothing calls it any more. Removing it from the repo does **not** undeploy it, so by hand:
+1. Delete the deployed `circle-proxy` edge function (Lovable Cloud / backend functions list).
+2. Delete the `ARC_KIT_KEY` secret.
+3. **Rotate the Circle kit key** in the Circle Console (`ARC_KIT_KEY`): it was exposed earlier in a committed `.env` and is no longer needed, so revoke it rather than keep it.
+
+## Wallet connection project id
+The Reown/WalletConnect project id is a public identifier. `vite.config.ts` defaults to the site's existing id; set `VITE_WALLET_CONNECT_PROJECT_ID` only to switch projects. In the Reown dashboard, allow-list `usdc.directory` (and `www.usdc.directory`) so other sites cannot use the id.
+
+## Content-Security-Policy
+`vite-plugins/csp.ts` injects a strict CSP into production builds only (dev and preview keep a permissive one). When a new wallet, RPC or API host is added, add it to the lists in that file. Known side effect: the Coinbase Wallet SDK's inlined telemetry script is blocked (harmless). `frame-ancestors` cannot be set from a meta tag.
 
 ## Failed boosts: find affected users
 Before this fix the My Listings boost button sent 5 USDC while the server required 25, so those boosts were rejected after payment. To find them, list incoming 5 USDC transfers to the EVM treasury on Arc and compare with `agent_boosts.payment_id`; any 5 USDC transfer with no matching boost and a sender that owns a listing is a candidate for a refund or a manual boost.

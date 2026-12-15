@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Wallet, Pencil, ExternalLink, Plus, Zap } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { FEE_BOOST_USDC } from "@/lib/listingFees";
+import PaymentExplainer from "@/components/PaymentExplainer";
 import { useUsdcTransfer } from "@/hooks/useUsdcTransfer";
 
 interface ListingItem {
@@ -151,6 +152,7 @@ const MyListings = () => {
       </section>
 
       <main className="flex-1 max-w-3xl mx-auto w-full px-6 py-10">
+        <PaymentExplainer compact className="mb-6" />
         {loading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}

@@ -13,6 +13,7 @@ import { useSendTransaction, useChainId, useSwitchChain, usePublicClient } from 
 import { buildBaseUsdcTransferCalldata, BASE_CHAIN_ID } from "@/lib/basePayment";
 import { PAYMENT_CHAINS, getChain } from "@/lib/multichainPayments";
 import { FEE_AGENT_USDC } from "@/lib/listingFees";
+import PaymentExplainer from "@/components/PaymentExplainer";
 import { useUsdcTransfer } from "@/hooks/useUsdcTransfer";
 
 const ARC_CHAIN_ID = 5042 as const;
@@ -280,6 +281,8 @@ const SubmitAIAgent = () => {
                     </label>
                   </div>
                 </div>
+
+                <PaymentExplainer compact />
 
                 {/* Pay buttons */}
                 {isConnected ? (

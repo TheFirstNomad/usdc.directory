@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { INDEPENDENCE_NOTICE } from "@/lib/independence";
+import { productionCsp } from "../../vite-plugins/csp";
 
 const root = resolve(__dirname, "../..");
 const read = (p: string) => readFileSync(resolve(root, p), "utf8");
@@ -33,7 +34,7 @@ describe("wallet connection identity", () => {
   const provider = read("src/components/Web3Provider.tsx");
 
   it("sends wallets an icon that exists on the site", () => {
-    const icon = provider.match(/icons:\s*\["https:\/\/usdc\.directory\/([^"?]+)/);
+    const icon = provider.match(/icons:\s*\[`\$\{CANONICAL_ORIGIN\}\/([^`?]+)`/);
     expect(icon, "icon url").toBeTruthy();
     expect(existsSync(resolve(root, "public", icon![1]))).toBe(true);
   });
@@ -44,7 +45,8 @@ describe("wallet connection identity", () => {
 });
 
 describe("script safety rules", () => {
-  const csp = read("index.html").match(/Content-Security-Policy"\s+content="([^"]+)"/)![1];
+  // The CSP is injected at build time by vite-plugins/csp.ts (strict in production).
+  const csp = productionCsp({ supabaseUrl: "https://ddhytszijvfejnymrwgd.supabase.co" });
   const directive = (name: string) =>
     csp.split(";").map((d) => d.trim()).find((d) => d.startsWith(name + " "))!.split(/\s+/).slice(1);
 

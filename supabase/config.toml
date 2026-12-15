@@ -18,7 +18,3 @@ verify_jwt = false
 [functions.og-agent]
 verify_jwt = false
 
-[functions.circle-proxy]
-verify_jwt = false
-
-

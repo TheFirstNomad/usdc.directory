@@ -28,6 +28,7 @@ import { useSendTransaction, usePublicClient, useChainId, useSwitchChain } from 
 import { encodeFunctionData, parseAbi, parseUnits } from "viem";
 import { getListingFeeUsdc } from "@/lib/listingFees";
 import { EVM_USDC, CHAIN_ID_TO_KEY, SUPPORTED_CHAIN_IDS, getChainName } from "@/lib/evmUsdc";
+import PaymentExplainer from "@/components/PaymentExplainer";
 import { persistListing, savePendingPayment, clearPendingPayment } from "@/lib/listingApi";
 import {
   PAYMENT_CHAINS, EVM_TREASURY, getChain,
@@ -248,6 +249,7 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
         <p className="text-sm text-muted-foreground">
           {type === "listing" ? "One-time listing fee" : "One-time update fee"}: pay on any chain
         </p>
+        <PaymentExplainer compact />
         <Button onClick={() => open()}
           className="w-full bg-gradient-to-r from-primary to-[hsl(var(--accent))] text-primary-foreground font-semibold py-6 rounded-xl text-base">
           <Wallet className="h-5 w-5 mr-2" /> Connect Wallet to Pay
@@ -364,6 +366,8 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
           </Button>
         </div>
       )}
+
+      <PaymentExplainer compact />
 
       {isSupported && (
         <dl className="rounded-xl border border-border bg-muted/40 p-3 text-xs space-y-1.5" aria-label="Payment summary">

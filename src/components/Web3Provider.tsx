@@ -16,10 +16,10 @@ import {
   solana,
 } from "@reown/appkit/networks";
 import { type ReactNode } from "react";
+import { CANONICAL_ORIGIN } from "@/lib/canonical";
+import { WALLET_PROJECT_ID } from "@/lib/walletConfig";
 
-const projectId =
-  import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID ||
-  "3592c16759a9b6907bc4eb5afd455b15";
+const projectId = WALLET_PROJECT_ID;
 
 // Arc Mainnet — custom chain (USDC is the native gas token)
 const arcMainnet = {
@@ -64,11 +64,9 @@ createAppKit({
     name: "USDC Directory",
     description:
       "Independent directory of merchants and AI agents accepting USDC. Not affiliated with Circle.",
-    url:
-      typeof window !== "undefined"
-        ? window.location.origin
-        : "https://usdc.directory",
-    icons: ["https://usdc.directory/usdc-logo.png"],
+    // Constant on every host: wallets and scanners always see the canonical site identity.
+    url: CANONICAL_ORIGIN,
+    icons: [`${CANONICAL_ORIGIN}/usdc-logo.png`],
   },
   themeMode: "dark",
   themeVariables: {

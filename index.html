@@ -5,12 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="X5ZmCQkEVjdzAeiSi-HDz5ZBd_SJpBS7o2paPkwWvvE" />
 
-    <!-- Security hardening: scripts and frames are limited to this site, the
-         Lovable preview tooling and the wallet connection service. -->
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.gpteng.co https://*.lovable.dev https://*.lovable.app https://*.lovableproject.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com https://fonts.reown.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; worker-src 'self' blob:; frame-src 'self' blob: https://*.walletconnect.com https://*.walletconnect.org https://*.reown.com; connect-src 'self' https: wss: data: blob:; manifest-src 'self';"
-    />
+    <!-- The Content-Security-Policy meta tag is injected at build time by vite-plugins/csp.ts
+         (strict for production builds, permissive for dev and preview). -->
     <meta name="referrer" content="strict-origin-when-cross-origin" />
 
     

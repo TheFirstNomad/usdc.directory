@@ -1,5 +1,7 @@
 import Header from "@/components/Header";
 import IndependenceNotice from "@/components/IndependenceNotice";
+import PaymentExplainer from "@/components/PaymentExplainer";
+import { CONTACT_EMAIL, GITHUB_URL, X_HANDLE } from "@/lib/contact";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { ExternalLink } from "lucide-react";
@@ -115,6 +117,51 @@ const About = () => {
             ))}
           </div>
         </div>
+
+        {/* Who runs this directory */}
+        <section id="maintainer" className="mb-12 grid gap-6 md:grid-cols-2">
+          <div className="rounded-2xl border border-border bg-card p-6">
+            <h2 className="text-xl font-bold text-foreground mb-3">Who runs this directory</h2>
+            <p className="text-sm text-muted-foreground mb-3">
+              USDC Directory is maintained by an independent operator, not by Circle. The source code is public.
+            </p>
+            <ul className="space-y-1.5 text-sm text-muted-foreground">
+              <li>
+                Maintainer:{" "}
+                <a href="https://github.com/TheFirstNomad" target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  TheFirstNomad
+                </a>
+              </li>
+              <li>
+                Source code:{" "}
+                <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  github.com/TheFirstNomad/usdc.directory
+                </a>
+              </li>
+              <li>
+                X:{" "}
+                <a href={`https://x.com/${X_HANDLE}`} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  @{X_HANDLE}
+                </a>
+              </li>
+              <li>
+                Contact: <a href={`mailto:${CONTACT_EMAIL}`} className="text-primary underline">{CONTACT_EMAIL}</a>
+              </li>
+            </ul>
+          </div>
+          <PaymentExplainer className="h-full" />
+        </section>
+
+        {/* Security contact */}
+        <section id="security" className="mb-12 rounded-2xl border border-border bg-card p-6">
+          <h2 className="text-xl font-bold text-foreground mb-2">Report a security issue</h2>
+          <p className="text-sm text-muted-foreground">
+            Found a vulnerability or a suspicious page? Email{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="text-primary underline">{CONTACT_EMAIL}</a> with the steps to
+            reproduce. Please do not test against other users' funds or data. Our machine-readable contact is at{" "}
+            <a href="/.well-known/security.txt" className="text-primary underline">/.well-known/security.txt</a>.
+          </p>
+        </section>
 
         {/* CTA */}
         <div className="bg-hero rounded-2xl p-8 md:p-12 text-center">

@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Web3Provider } from "@/components/Web3Provider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ChainProvider } from "@/contexts/ChainContext";
+import CanonicalHostBanner from "@/components/CanonicalHostBanner";
 import Index from "./pages/Index.tsx";
 const AdminGuard = lazy(() => import("@/components/AdminGuard"));
 
@@ -49,6 +50,7 @@ const App = () => (
       <TooltipProvider>
         <Toaster />
         <Sonner />
+        <CanonicalHostBanner />
         <BrowserRouter>
           <Suspense fallback={<RouteFallback />}>
             <Routes>
