@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { cspPlugin } from "./vite-plugins/csp";
+import { prerenderPlugin } from "./vite-plugins/prerender";
 
 // Public (safe-to-ship) backend address and publishable key. Used when the
 // build environment has no .env, so published builds always reach the real DB.
@@ -34,7 +35,7 @@ export default defineConfig(({ mode }) => {
         overlay: false,
       },
     },
-    plugins: [react(), cspPlugin(mode, { supabaseUrl: url }), mode === "development" && componentTagger()].filter(Boolean),
+    plugins: [react(), cspPlugin(mode, { supabaseUrl: url }), mode === "production" && prerenderPlugin({ siteUrl: "https://usdc.directory", supabaseUrl: url, supabaseKey: key }), mode === "development" && componentTagger()].filter(Boolean),
     define: {
       global: "globalThis",
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(url),

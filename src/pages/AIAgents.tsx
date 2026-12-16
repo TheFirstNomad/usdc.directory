@@ -8,7 +8,7 @@ import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fetchPartners, type Partner } from "@/lib/partners";
+import { fetchAgentPartners, AGENT_CATEGORY_LABELS, type Partner } from "@/lib/partners";
 
 const AIAgents = () => {
   const [searchQuery, setSearchQuery] = useState("");
@@ -18,14 +18,14 @@ const AIAgents = () => {
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchPartners()
+    fetchAgentPartners()
       .then((res) => { setPartners(res.data); setLoading(false); })
       .catch((err) => { setFetchError(err?.message ?? "Failed to load agents"); setLoading(false); });
   }, []);
 
   const aiAgents = useMemo(() => {
     const agents = partners.filter((p) =>
-      p.categories?.some((c) => c === "AI Agents" || c === "AI Agents & Automation")
+      p.categories?.some((c) => AGENT_CATEGORY_LABELS.includes(c))
     );
     // dedupe
     return Array.from(

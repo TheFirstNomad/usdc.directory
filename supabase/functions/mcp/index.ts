@@ -5,6 +5,7 @@
 // X-PAYMENT header (or X-Payment-TxHash + X-Payment-Chain for on-chain).
 // All payment + data logic is shared with agents-api via ../_shared/agents-core.ts.
 
+import { wantsEventStream, toolTitle, toolAnnotations } from "../_shared/mcp-http.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import {
   MCP_TOOLS, PUBLIC_HOST, SITE, ROUTES, UUID_RE,
@@ -107,7 +108,7 @@ async function handleRpc(sb: any, msg: any, hdr: Hdr): Promise<unknown | null> {
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+      return rpcResult(id, { tools: MCP_TOOLS.map(({ name, route, description, inputSchema }) => ({ name, title: toolTitle(name), description, inputSchema, annotations: toolAnnotations(route) })) });
     case "tools/call":
       try { return await callTool(sb, id, params, hdr); }
       catch (e) { return rpcResult(id, { content: text(`Error: ${(e as Error).message}`), isError: true }); }
@@ -123,6 +124,10 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   const jsonHeaders = { ...cors, "content-type": "application/json" };
   if (req.method === "GET") {
+    // We offer no server-to-client stream: answer stream requests with 405 as the transport requires.
+    if (wantsEventStream(req.headers.get("accept"))) {
+      return new Response(null, { status: 405, headers: { ...cors, Allow: "POST, OPTIONS, DELETE" } });
+    }
     return new Response(JSON.stringify({
       name: "usdc-directory", transport: "streamable-http", protocolVersion: PROTOCOL_VERSION,
       url: `${PUBLIC_HOST}/mcp`, tools: MCP_TOOLS.map((t) => t.name), docs: `${SITE}/api-docs`,

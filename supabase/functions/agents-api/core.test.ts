@@ -11,7 +11,7 @@ function mockDb(rows: unknown[] = []) {
   const builder = (table: string) => {
     let limitN = Infinity;
     const b: any = {
-      select: () => b, eq: () => b, neq: () => b, in: () => b, gte: () => b, contains: () => b, or: () => b, order: () => b,
+      select: () => b, eq: () => b, neq: () => b, in: () => b, gte: () => b, contains: () => b, overlaps: () => b, or: () => b, order: () => b,
       limit: (n: number) => { limitN = n; return b; },
       maybeSingle: () => Promise.resolve({ data: null, error: null }),
       insert: (arg: unknown) => { log.push({ table, op: "insert", arg }); return Promise.resolve({ error: null }); },

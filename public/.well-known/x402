@@ -26,7 +26,7 @@
   ],
   "endpoints": [
     {
-      "path": "/agents-api/agents",
+      "path": "/agents",
       "method": "GET",
       "description": "List AI agents registered in the USDC Directory.",
       "price": {
@@ -217,7 +217,7 @@
       ]
     },
     {
-      "path": "/agents-api/agents/search",
+      "path": "/agents/search",
       "method": "GET",
       "description": "Search AI agents by name or description (?q=).",
       "price": {
@@ -408,7 +408,7 @@
       ]
     },
     {
-      "path": "/agents-api/merchants/search",
+      "path": "/merchants/search",
       "method": "GET",
       "description": "Search USDC-accepting merchants by name or description (max 50 results).",
       "price": {
@@ -599,7 +599,7 @@
       ]
     },
     {
-      "path": "/agents-api/agents/{id}",
+      "path": "/agents/{id}",
       "method": "GET",
       "description": "Fetch a single AI agent by ID.",
       "price": {
@@ -790,7 +790,7 @@
       ]
     },
     {
-      "path": "/agents-api/agents",
+      "path": "/agents",
       "method": "POST",
       "description": "Self-list a new AI agent in the directory.",
       "price": {
@@ -981,7 +981,7 @@
       ]
     },
     {
-      "path": "/agents-api/agents/{id}/boost",
+      "path": "/agents/{id}/boost",
       "method": "POST",
       "description": "Boost a listing to featured placement for 30 days.",
       "price": {

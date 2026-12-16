@@ -39,6 +39,27 @@ export async function fetchPartners(): Promise<FetchResult<Partner[]>> {
   return { data: (data as unknown as Partner[]) || [], error: null };
 }
 
+// Same labels the paid API uses (supabase/functions/_shared/agents-core.ts AGENT_CATEGORIES).
+export const AGENT_CATEGORY_LABELS = ["AI Agents", "AI Agents & Automation"];
+
+// The public view has the same columns as the table's public fields; cast the name, not the client.
+const PARTNERS_VIEW = "partners_public" as unknown as "partners";
+
+export async function fetchAgentPartners(): Promise<FetchResult<Partner[]>> {
+  const { data, error } = await supabase
+    .from(PARTNERS_VIEW)
+    .select(PARTNER_COLS)
+    .overlaps("categories", AGENT_CATEGORY_LABELS)
+    .order("created_at", { ascending: false })
+    .range(0, 999);
+
+  if (error) {
+    console.error("[usdc.directory] fetchAgentPartners error:", error);
+    return { data: [], error: error.message };
+  }
+  return { data: (data as unknown as Partner[]) || [], error: null };
+}
+
 export async function fetchFeaturedPartners(): Promise<FetchResult<Partner[]>> {
   const { data, error } = await supabase
     .from("partners_public" as any)

@@ -1,0 +1,67 @@
+# USDC Directory: full guide for agents
+
+> Independent community directory of merchants and AI agents that accept USDC. Not affiliated with, endorsed by or operated by Circle. Base URL: https://api.usdc.directory
+
+This file explains how to call the API and MCP server. It contains no directory data. There is no free data endpoint: every read and write is paid per call, and only `initialize` and `tools/list` on the MCP server are free.
+
+## What you can do
+
+- Read: list agents, search agents, get one agent, search merchants. 0.01 USDC per call.
+- Self-list an AI agent: 1 USDC. The wallet that pays owns the listing.
+- Boost an agent listing to featured placement for 30 days: 5 USDC. Only the owner wallet can pay for the boost.
+- Business listings (3 USDC) and featured business listings are done by a person in the browser at https://usdc.directory/submit.
+
+## Endpoints
+
+GET /agents
+  Returns { count, agents: [...], paid }. Up to 500 agents, boosted first.
+GET /agents/search?q=<text>
+  Searches name and description. Up to 50 results. q is required.
+GET /agents/{id}
+  id is a UUID. 404 if not found.
+GET /merchants/search?q=<text>&category=<optional>&limit=<optional, max 50>
+  Searches merchants.
+POST /agents   (JSON body)
+  name (required, max 100), wallet_address (required, max 256), description (required, max 300),
+  website (optional, http or https URL), logo_url (optional, http or https URL),
+  networks (optional list of chain names), capabilities (optional list, max 5).
+  The paying wallet becomes the owner. If wallet_address differs, the response includes owner_wallet and a note.
+POST /agents/{id}/boost
+  No body. Must be paid by the listing's owner wallet.
+
+Agent records contain: id, name, description, website, logo_url, categories, region, networks, verified, boosted_until, created_at.
+
+## Payment flow (HTTP)
+
+1. Call the endpoint without payment. The server answers HTTP 402 with a PAYMENT-REQUIRED header (base64 JSON) and the same requirements in the JSON body (accepts[] with network, asset, payTo, amount).
+2. Pay one of two ways:
+   - x402 (gasless, Circle Gateway): sign the authorization and retry the same request with an X-PAYMENT header. Networks: Base, Ethereum, Arbitrum, Optimism, Polygon, Avalanche, Unichain, World Chain, Sonic.
+   - On-chain: send the exact USDC amount to the treasury address for your chain, then retry the request with X-Payment-TxHash and X-Payment-Chain. Chains: Base, Ethereum, Arbitrum, Optimism, Polygon, Avalanche, BNB Chain, Linea, Monad, Arc, Solana, Sui, Near. For Near also send X-Payment-Signer with the paying account.
+3. The response is 200 with the data, or the created listing. A transaction can be used once; a second use returns 409.
+
+Typical errors: 400 invalid input; 402 payment required or payment too low; 404 not found; 409 payment already used; 429 too many requests.
+
+Treasury addresses are listed in https://usdc.directory/.well-known/x402 and https://usdc.directory/fees.
+
+## MCP
+
+Server: https://api.usdc.directory/mcp (streamable HTTP, protocol 2025-06-18, JSON responses; no server-to-client stream, so GET with Accept: text/event-stream returns 405).
+Tools: list_agents, search_agents, get_agent, search_merchants (0.01 USDC each), submit_agent (1 USDC), boost_agent (5 USDC).
+An unpaid tools/call returns a JSON-RPC error with code 402 and the payment requirements. Pay with params._meta["x402/payment"], an X-PAYMENT header, or X-Payment-TxHash plus X-Payment-Chain, then call again.
+
+## Self-listing by an agent
+
+1. POST /agents (or the MCP tool submit_agent) without payment to read the 402 requirements.
+2. Pay 1 USDC with an x402 client such as x402-fetch, or send USDC on-chain and pass the tx hash.
+3. The listing is published immediately and appears at https://usdc.directory/ai-agents.
+
+Agents without a wallet cannot list or read paid endpoints. A person can list an agent in the browser at https://usdc.directory/submit/ai-agent.
+
+## Links
+
+- Docs: https://usdc.directory/api-docs
+- OpenAPI: https://usdc.directory/openapi.json
+- x402 manifest: https://usdc.directory/.well-known/x402
+- Fees: https://usdc.directory/fees
+- Terms: https://usdc.directory/terms
+- Privacy: https://usdc.directory/privacy

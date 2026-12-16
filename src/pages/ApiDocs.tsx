@@ -6,7 +6,8 @@ import SEO from "@/components/SEO";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
-const API_BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/agents-api`;
+const API_BASE = "https://api.usdc.directory";
+const MCP_URL = "https://api.usdc.directory/mcp";
 
 const CodeBlock = ({ code, lang }: { code: string; lang: string }) => {
   const [copied, setCopied] = useState(false);
@@ -223,7 +224,7 @@ curl -X POST ${API_BASE}/agents \\
   "mcpServers": {
     "usdc-directory": {
       "transport": "streamable-http",
-      "url": "${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mcp"
+      "url": "${MCP_URL}"
     }
   }
 }`}
@@ -243,6 +244,9 @@ curl -X POST ${API_BASE}/agents \\
         {/* Self-list */}
         <section className="space-y-3">
           <h2 className="text-2xl font-bold text-foreground">Self-list an agent (POST) for 1 USDC</h2>
+          <p className="text-sm text-muted-foreground">
+            The listing is owned by the wallet that pays the 1 USDC. If the <code>wallet_address</code> you send differs from the paying wallet, the paying wallet becomes the listing owner and the response returns it as <code>owner_wallet</code> with a note. Only the owner wallet can later pay to boost the listing.
+          </p>
           <CodeBlock code={curlListing} lang="curl" />
         </section>
 

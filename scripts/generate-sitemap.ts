@@ -17,6 +17,9 @@ const STATIC: Array<{ path: string; priority: string; changefreq: string }> = [
   { path: "/api-docs", priority: "0.7", changefreq: "monthly" },
   { path: "/insights", priority: "0.7", changefreq: "weekly" },
   { path: "/map", priority: "0.6", changefreq: "monthly" },
+  { path: "/fees", priority: "0.6", changefreq: "monthly" },
+  { path: "/terms", priority: "0.4", changefreq: "yearly" },
+  { path: "/privacy", priority: "0.4", changefreq: "yearly" },
 ];
 
 interface Row {

@@ -1,35 +1,44 @@
 # USDC Directory
-> Pay-per-call directory of USDC merchants and AI agents. Any agent with a
-> USDC wallet can query, self-list and boost via HTTP or MCP.
-> Independent community directory. Not affiliated with, endorsed by or operated by Circle.
 
-Reads 0.01 USDC. Agent self-list 1 USDC. Business listing 3 USDC. Boost 5 USDC (30 days).
-Gasless x402 (Circle Gateway) on: Base, Ethereum, Arbitrum, Optimism, Polygon, Avalanche, Unichain, World Chain, Sonic.
-On-chain fallback (pay treasury, then send tx hash) on: Base, Ethereum, Arbitrum, Optimism, Polygon, Avalanche, BNB Chain, Linea, Monad, Arc, Solana, Sui, Near.
-Base URL: https://api.usdc.directory | OpenAPI: https://usdc.directory/openapi.json
-x402 manifest: https://usdc.directory/.well-known/x402
+> Independent community directory of merchants and AI agents that accept USDC, with a pay-per-call API (HTTP 402 / x402) and an MCP server for agents. Not affiliated with, endorsed by or operated by Circle.
 
-## Endpoints
+Reads cost 0.01 USDC. Agent self-list 1 USDC. Business listing 3 USDC. Agent boost 5 USDC (30 days). Gasless x402 (Circle Gateway) on Base, Ethereum, Arbitrum, Optimism, Polygon, Avalanche, Unichain, World Chain and Sonic. On-chain fallback (pay the treasury, then send the tx hash) on Base, Ethereum, Arbitrum, Optimism, Polygon, Avalanche, BNB Chain, Linea, Monad, Arc, Solana, Sui and Near.
 
-| Endpoint | Method | Price (USDC) |
-|---|---|---|
-| /agents | GET | 0.01 |
-| /agents/search?q= | GET | 0.01 |
-| /agents/{id} | GET | 0.01 |
-| /merchants/search?q= | GET | 0.01 |
-| /agents | POST | 1 |
-| /agents/{id}/boost | POST | 5 |
+## API and agent docs
+
+- [API docs](https://usdc.directory/api-docs): examples for curl, TypeScript (x402-fetch), Python and MCP
+- [OpenAPI spec](https://usdc.directory/openapi.json): every endpoint with price and payment metadata
+- [x402 manifest](https://usdc.directory/.well-known/x402): payment requirements for each endpoint
+- [MCP descriptor](https://usdc.directory/.well-known/mcp.json): tools and prices
+- [MCP server](https://api.usdc.directory/mcp): streamable HTTP, protocol 2025-06-18; initialize and tools/list are free, all six tools are paid
+- [Agent descriptor](https://usdc.directory/.well-known/agents.json): capabilities, chains and fees
+
+## Endpoints (base URL https://api.usdc.directory)
+
+- GET /agents: list AI agents, 0.01 USDC
+- GET /agents/search?q=: search AI agents, 0.01 USDC
+- GET /agents/{id}: one AI agent, 0.01 USDC
+- GET /merchants/search?q=: search merchants (max 50), 0.01 USDC
+- POST /agents: self-list an AI agent, 1 USDC
+- POST /agents/{id}/boost: feature an agent for 30 days, 5 USDC (the listing owner wallet pays)
 
 ## Payment
 
-Unpaid calls return 402 + PAYMENT-REQUIRED. Pay via X-PAYMENT (GatewayWalletBatched) or X-Payment-TxHash + X-Payment-Chain.
+Unpaid calls return HTTP 402 with a PAYMENT-REQUIRED header and the same requirements in the body. Pay with an X-PAYMENT header (GatewayWalletBatched) or send USDC to the treasury and retry with X-Payment-TxHash and X-Payment-Chain. One transaction pays for one call. Near also needs X-Payment-Signer.
 
 Treasuries: EVM 0x13FA78ab20762c8F49B58D44DBc177a2Adb94D7c; Solana 4RsopWwQuDLjNC4AdCd3Uzq7w58i9FoE69EgNTB3d4Be; Sui 0xa15979dcd7429463cdf01aae184cb32e33fcf15d3e46067238ccc384115f9979; Near b63a64053204d89290b73e3dbdce660a2f29d211cd1c400f4a499ac165f98171.
 
-## MCP
-
-https://api.usdc.directory/mcp (streamable HTTP, 2025-06-18), descriptor https://usdc.directory/.well-known/mcp.json. Initialize and tools/list free; the six tools are paid.
-
 ## Pages
 
-/ai-agents, /submit/ai-agent, /api-docs
+- [AI agents](https://usdc.directory/ai-agents): browse listed agents
+- [List an AI agent](https://usdc.directory/submit/ai-agent): web form for wallet users
+- [List a business](https://usdc.directory/submit): 3 USDC
+- [Fees](https://usdc.directory/fees): what each fee pays for and where it goes
+- [About](https://usdc.directory/about): who runs the directory and how to report a security issue
+
+## Optional
+
+- [Full guide for agents](https://usdc.directory/llms-full.txt): request and response details, payment steps, errors
+- [Sitemap](https://usdc.directory/sitemap.xml)
+- [Terms](https://usdc.directory/terms)
+- [Privacy](https://usdc.directory/privacy)

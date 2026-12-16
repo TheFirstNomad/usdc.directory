@@ -517,11 +517,13 @@ export function validateSelfList(body: any): { ok: true; value: SelfListInput } 
 }
 
 // ── Data operations (shared by HTTP + MCP) ──────────────────────────────────
+// The website treats both labels as AI agents; the paid API must return the same set.
+export const AGENT_CATEGORIES = ["AI Agents", "AI Agents & Automation"];
 const AGENT_COLS = "id, name, description, website, logo_url, categories, region, networks, verified, boosted_until, created_at";
 type OpResult = { status: number; body: any };
 
 export async function listAgents(sb: Sb, paid: string): Promise<OpResult> {
-  const { data, error } = await sb.from("partners").select(AGENT_COLS).in("payment_status", ["confirmed", "finished", "sending"]).contains("categories", ["AI Agents"])
+  const { data, error } = await sb.from("partners").select(AGENT_COLS).in("payment_status", ["confirmed", "finished", "sending"]).overlaps("categories", AGENT_CATEGORIES)
     .order("boosted_until", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(500);
   if (error) return { status: 500, body: { error: error.message } };
   return { status: 200, body: { count: data?.length ?? 0, agents: data ?? [], paid } };
@@ -537,7 +539,7 @@ export async function getAgent(sb: Sb, id: string, paid: string): Promise<OpResu
 export async function searchAgents(sb: Sb, qRaw: string, paid: string): Promise<OpResult> {
   const q = safeQuery(qRaw);
   if (!q) return { status: 400, body: { error: "q param required" } };
-  const { data, error } = await sb.from("partners").select(AGENT_COLS).in("payment_status", ["confirmed", "finished", "sending"]).contains("categories", ["AI Agents"])
+  const { data, error } = await sb.from("partners").select(AGENT_COLS).in("payment_status", ["confirmed", "finished", "sending"]).overlaps("categories", AGENT_CATEGORIES)
     .or(`name.ilike.%${q}%,description.ilike.%${q}%`)
     .order("boosted_until", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(50);
   if (error) return { status: 500, body: { error: error.message } };
@@ -602,7 +604,7 @@ export async function precheckBoost(sb: Sb, id: string): Promise<{ ok: true; own
     .eq("id", id).in("payment_status", ["confirmed", "finished", "sending"]).maybeSingle();
   if (error) return { ok: false, result: { status: 500, body: { error: "lookup failed" } } };
   if (!data) return { ok: false, result: { status: 404, body: { error: "agent not found" } } };
-  if (!Array.isArray(data.categories) || !data.categories.includes("AI Agents")) {
+  if (!Array.isArray(data.categories) || !data.categories.some((c: string) => AGENT_CATEGORIES.includes(c))) {
     return { ok: false, result: { status: 400, body: { error: "only AI agent listings can be boosted through this API" } } };
   }
   const owner = String(data.wallet_address ?? "").trim();
