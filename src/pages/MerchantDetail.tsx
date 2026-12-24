@@ -77,7 +77,7 @@ const MerchantDetail = () => {
     const url = window.location.href;
     if (navigator.share) {
       try {
-        await navigator.share({ title: partner?.name, url });
+        await navigator.share({ ...(partner?.name ? { title: partner.name } : {}), url });
       } catch {
         // user cancelled or browser denied — fall back to copy
         await navigator.clipboard.writeText(url);

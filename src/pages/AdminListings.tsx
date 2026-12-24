@@ -263,8 +263,9 @@ const AdminListings = () => {
 
   const submitReject = useCallback(async () => {
     if (!rejectTarget || !rejectReason.trim()) return;
-    if (rejectTarget.ids.length === 1) {
-      await handleModerate(rejectTarget.ids[0], "reject", rejectReason.trim());
+    const onlyId = rejectTarget.ids.length === 1 ? rejectTarget.ids[0] : undefined;
+    if (onlyId) {
+      await handleModerate(onlyId, "reject", rejectReason.trim());
     } else {
       // bulk: temporarily inject ids
       setSelected(new Set(rejectTarget.ids));

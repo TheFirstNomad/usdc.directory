@@ -190,8 +190,8 @@ const Submit = () => {
         </div>
 
         <div className="mb-6">
-          <h2 className="text-lg font-bold text-foreground">{STEPS[step].title}</h2>
-          <p className="text-sm text-muted-foreground">{STEPS[step].description}</p>
+          <h2 className="text-lg font-bold text-foreground">{STEPS[step]?.title}</h2>
+          <p className="text-sm text-muted-foreground">{STEPS[step]?.description}</p>
         </div>
 
         <div>

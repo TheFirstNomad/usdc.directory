@@ -60,9 +60,10 @@ export default function DeploymentStatus() {
   const runCheck = useCallback(async () => {
     setLoading(true);
     try {
+      const adminHeaders = getStoredAdminHeaders();
       const { data, error } = await supabase.functions.invoke("check-deployment", {
         body: { url: TARGET_URL },
-        headers: getStoredAdminHeaders() ?? undefined,
+        ...(adminHeaders ? { headers: adminHeaders } : {}),
       });
       if (error) throw error;
       const payload = data as CheckResult & { history?: HistoryRow[] };
@@ -160,8 +161,8 @@ export default function DeploymentStatus() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-border">
                 <Stat label="HTTP status" value={statusCode ?? "—"} good={statusCode === 200} />
                 <Stat label="HTML bytes" value={htmlBytes?.toLocaleString() ?? "—"} />
-                <Stat label="Has root div" value={hasRoot ? "Yes" : "No"} good={hasRoot} />
-                <Stat label="Module script" value={hasModule ? "Found" : "Missing"} good={hasModule} />
+                <Stat label="Has root div" value={hasRoot ? "Yes" : "No"} good={hasRoot ?? false} />
+                <Stat label="Module script" value={hasModule ? "Found" : "Missing"} good={hasModule ?? false} />
               </div>
 
               {result.error && (
@@ -355,8 +356,8 @@ interface TrendPoint {
 }
 
 function TrendTooltip({ active, payload }: { active?: boolean; payload?: Array<{ payload: TrendPoint }> }) {
-  if (!active || !payload?.length) return null;
-  const p = payload[0].payload;
+  const p = active ? payload?.[0]?.payload : undefined;
+  if (!p) return null;
   return (
     <div className="rounded-md border border-border bg-popover px-3 py-2 text-xs shadow-md">
       <div className="font-medium text-foreground">

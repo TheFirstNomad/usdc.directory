@@ -71,7 +71,8 @@ export default function CommandPalette({ partners, open, onOpenChange }: Command
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/50 outline-hidden"
             onKeyDown={(e) => {
               if (e.key === "Escape") onOpenChange(false);
-              if (e.key === "Enter" && results.length > 0) go(results[0].id);
+              const first = results[0];
+              if (e.key === "Enter" && first) go(first.id);
             }}
           />
           <kbd className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] border border-border text-[10px] text-muted-foreground font-mono">

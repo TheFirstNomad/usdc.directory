@@ -78,7 +78,7 @@ const MyListings = () => {
     setUnappliedBoost(null);
     toast({ title: "Boosted!", description: `${listing.name} featured for 30 days.` });
     setListings((prev) =>
-      prev.map((l) => (l.id === listing.id ? { ...l, boosted_until: (data as { boosted_until?: string })?.boosted_until } : l)),
+      prev.map((l) => (l.id === listing.id ? { ...l, boosted_until: data.boosted_until ?? null } : l)),
     );
   };
 

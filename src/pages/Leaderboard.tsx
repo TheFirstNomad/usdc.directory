@@ -100,6 +100,7 @@ export default function Leaderboard() {
         {!isLoading && ranked.length >= 3 && (
           <div className="grid grid-cols-3 gap-3 mb-8">
             {[ranked[1], ranked[0], ranked[2]].map((p, i) => {
+              if (!p) return null;
               const rank = i === 1 ? 1 : i === 0 ? 2 : 3;
               const tier = scoreTier(p.usdc_score ?? 0);
               const logoUrl = safeLogoUrl(p.logo_url);

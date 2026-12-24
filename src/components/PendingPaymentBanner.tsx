@@ -22,7 +22,7 @@ const PendingPaymentBanner = ({ type, onSaved, partnerId }: Props) => {
   const [pending, setPending] = useState<PendingPayment | null>(() => {
     const p = loadPendingPayment();
     if (!p || p.type !== type) return null;
-    if (partnerId && p.submissionData.partner_id !== partnerId) return null;
+    if (partnerId && p.submissionData["partner_id"] !== partnerId) return null;
     return p;
   });
   const [busy, setBusy] = useState(false);

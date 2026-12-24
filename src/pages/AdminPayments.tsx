@@ -61,7 +61,7 @@ function explorerUrl(paymentId: string): string | null {
     monad:     "https://explorer.monad.xyz/tx/",
     solana:    "https://solscan.io/tx/",
   };
-  const base = explorers[chain];
+  const base = chain ? explorers[chain] : undefined;
   return base ? base + hash : null;
 }
 
@@ -345,7 +345,7 @@ const AdminPayments = () => {
                         </TableCell>
                         <TableCell>
                           <Badge
-                            className={`text-xs border ${statusColors[s.payment_status] ?? statusColors.pending}`}
+                            className={`text-xs border ${statusColors[s.payment_status] ?? statusColors["pending"]}`}
                           >
                             {s.payment_status.replace(/_/g, " ")}
                           </Badge>

@@ -56,7 +56,9 @@ const wagmiAdapter = new WagmiAdapter({
 const solanaAdapter = new SolanaAdapter();
 
 createAppKit({
-  adapters: [wagmiAdapter, solanaAdapter],
+  // The adapters' published types disagree with AppKit's own option type under strict
+  // optional-property checking; they are the adapters AppKit documents for this option.
+  adapters: [wagmiAdapter, solanaAdapter] as unknown as NonNullable<Parameters<typeof createAppKit>[0]["adapters"]>,
   networks: [...networks, solana] as [AppKitNetwork, ...AppKitNetwork[]],
   defaultNetwork: arcMainnet as AppKitNetwork,
   projectId,
