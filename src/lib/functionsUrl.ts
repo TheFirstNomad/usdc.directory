@@ -1,8 +1,5 @@
-import { supabaseConnectedHost } from "@/integrations/supabase/client";
-
 /**
- * Base URL of the backend functions, taken from the validated backend URL the
- * app is actually connected to (never from a separate project-id variable that
- * can be missing or stale).
+ * Base URL of the app's own server endpoints (src/routes/api/*). Same origin as the
+ * site, so it works on every host the app is served from.
  */
-export const FUNCTIONS_BASE = `${supabaseConnectedHost.replace(/\/$/, "")}/functions/v1`;
+export const FUNCTIONS_BASE = "/api";

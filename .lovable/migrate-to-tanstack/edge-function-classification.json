@@ -1,0 +1,94 @@
+{
+  "functions": [
+    {
+      "name": "admin-session",
+      "classification": "internal-only (custom response)",
+      "signal": "only called from src/",
+      "outcome": "migrated"
+    },
+    {
+      "name": "admin-agents",
+      "classification": "internal-only (custom response)",
+      "signal": "only called from src/",
+      "outcome": "migrated"
+    },
+    {
+      "name": "admin-featured",
+      "classification": "internal-only (custom response)",
+      "signal": "only called from src/",
+      "outcome": "migrated"
+    },
+    {
+      "name": "admin-listings",
+      "classification": "internal-only (custom response)",
+      "signal": "only called from src/",
+      "outcome": "migrated"
+    },
+    {
+      "name": "admin-payments",
+      "classification": "internal-only (custom response)",
+      "signal": "only called from src/",
+      "outcome": "migrated"
+    },
+    {
+      "name": "submit-listing",
+      "classification": "internal-only (custom response)",
+      "signal": "only called from src/",
+      "outcome": "migrated"
+    },
+    {
+      "name": "submit-ai-agent",
+      "classification": "internal-only (custom response)",
+      "signal": "only called from src/",
+      "outcome": "migrated"
+    },
+    {
+      "name": "boost-listing",
+      "classification": "internal-only (custom response)",
+      "signal": "only called from src/",
+      "outcome": "migrated"
+    },
+    {
+      "name": "upload-logo",
+      "classification": "internal-only (custom response)",
+      "signal": "only called from src/",
+      "outcome": "migrated"
+    },
+    {
+      "name": "agents-api",
+      "classification": "external callers",
+      "signal": "paid x402 API behind api.usdc.directory",
+      "outcome": "left"
+    },
+    {
+      "name": "mcp",
+      "classification": "MCP server",
+      "signal": "JSON-RPC handler at api.usdc.directory/mcp",
+      "outcome": "left"
+    },
+    {
+      "name": "check-deployment",
+      "classification": "cron target",
+      "signal": "live cron job check-deployment-5min posts to its URL (created outside migrations)",
+      "outcome": "left"
+    },
+    {
+      "name": "og-agent",
+      "classification": "external callers / Deno-only dependency",
+      "signal": "og:image URL fetched by link-preview crawlers; resvg-wasm from esm.sh",
+      "outcome": "left"
+    },
+    {
+      "name": "sitemap",
+      "classification": "unknown",
+      "signal": "no src/ call sites",
+      "outcome": "left"
+    },
+    {
+      "name": "submit-free-listing",
+      "classification": "unknown",
+      "signal": "no src/ call sites; retired 410 stub",
+      "outcome": "left"
+    }
+  ]
+}

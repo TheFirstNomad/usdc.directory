@@ -20,7 +20,7 @@ const Footer = () => (
       <div className="flex flex-col lg:flex-row items-start justify-between gap-12">
 
         {/* Brand */}
-        <div className="max-w-[220px] flex-shrink-0">
+        <div className="max-w-[220px] shrink-0">
           <BrandLogo className="mb-3" />
           <p className="text-xs text-muted-foreground leading-relaxed mb-5">
             The global directory for merchants, B2B services, and AI agents accepting USDC.
@@ -114,7 +114,7 @@ const Footer = () => (
         </p>
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
             <span>All systems operational</span>
           </div>
           <span className="text-border select-none">|</span>

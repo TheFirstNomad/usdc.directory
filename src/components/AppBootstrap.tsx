@@ -1,16 +1,22 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import StartupRecovery from "@/components/StartupRecovery";
 
-type AppModule = { default: ComponentType };
+type AppModule = { default: ComponentType<{ children?: ReactNode }> };
 
 interface AppBootstrapProps {
   loadApp?: () => Promise<AppModule>;
+  /** The current page; rendered inside the loaded app providers. */
+  children?: ReactNode;
 }
 
-const defaultLoadApp = () => import("../App.tsx");
+// The providers pull in the wallet libraries, which only work in a browser. On the server
+// the loader is a never-settling stub, so that code is neither bundled nor run there.
+const defaultLoadApp: () => Promise<AppModule> = import.meta.env.SSR
+  ? () => new Promise<AppModule>(() => {})
+  : () => import("../AppProviders.tsx");
 
-const AppBootstrap = ({ loadApp = defaultLoadApp }: AppBootstrapProps) => {
-  const [LoadedApp, setLoadedApp] = useState<ComponentType | null>(null);
+const AppBootstrap = ({ loadApp = defaultLoadApp, children }: AppBootstrapProps) => {
+  const [LoadedApp, setLoadedApp] = useState<ComponentType<{ children?: ReactNode }> | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -39,7 +45,7 @@ const AppBootstrap = ({ loadApp = defaultLoadApp }: AppBootstrapProps) => {
     );
   }
 
-  return <LoadedApp />;
+  return <LoadedApp>{children}</LoadedApp>;
 };
 
 export default AppBootstrap;

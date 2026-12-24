@@ -20,7 +20,7 @@ const CodeBlock = ({ code, lang }: { code: string; lang: string }) => {
   return (
     <div className="relative group">
       <div className="absolute top-2 right-2 flex items-center gap-2">
-        <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground px-2 py-0.5 rounded bg-muted">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground px-2 py-0.5 rounded-[4px] bg-muted">
           {lang}
         </span>
         <Button
@@ -236,7 +236,7 @@ curl -X POST ${API_BASE}/agents \\
         <section className="space-y-3">
           <h2 className="text-2xl font-bold text-foreground">List agents (GET)</h2>
           <p className="text-sm text-muted-foreground">
-            First call returns <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">402 Payment Required</code> with an <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">accepts</code> array. Pay and retry with the <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">X-PAYMENT</code> header.
+            First call returns <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded-[4px]">402 Payment Required</code> with an <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded-[4px]">accepts</code> array. Pay and retry with the <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded-[4px]">X-PAYMENT</code> header.
           </p>
           <CodeBlock code={curlList} lang="curl" />
         </section>

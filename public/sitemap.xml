@@ -41,6 +41,21 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://usdc.directory/fees</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://usdc.directory/terms</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://usdc.directory/privacy</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
     <loc>https://usdc.directory/merchant/d281d350-9057-4f4e-b992-0373d9c2d3f3</loc>
     <lastmod>2026-10-13T23:39:35.183236+00:00</lastmod>
     <changefreq>weekly</changefreq>

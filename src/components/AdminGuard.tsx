@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate } from "@/lib/router-compat";
 import { useAppKitAccount } from "@reown/appkit/react";
 import { OWNER_WALLET, clearAdminAuth } from "@/lib/adminAuth";
 

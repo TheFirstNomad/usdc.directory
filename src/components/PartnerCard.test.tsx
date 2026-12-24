@@ -1,8 +1,17 @@
-import { describe, expect, it } from "vitest";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
 import PartnerCard from "./PartnerCard";
 import type { Partner } from "@/lib/partners";
+
+// The card only needs a plain link here; the real Link needs a running router.
+vi.mock("@/lib/router-compat", () => ({
+  Link: ({ to, children, ...rest }: { to: string; children?: ReactNode }) => (
+    <a href={to} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 const base = {
   id: "11111111-1111-1111-1111-111111111111",
@@ -22,11 +31,7 @@ const base = {
 } as unknown as Partner;
 
 const renderCard = (p: Partner) =>
-  render(
-    <MemoryRouter>
-      <PartnerCard partner={p} index={0} />
-    </MemoryRouter>,
-  );
+  render(<PartnerCard partner={p} index={0} />);
 
 describe("PartnerCard", () => {
   it("does not print a stray 0 when the score is 0", () => {
@@ -43,11 +48,7 @@ describe("PartnerCard", () => {
   it("only shows the verified check for verified listings, not for featured ones", () => {
     const { rerender } = renderCard({ ...base, featured: true, verified: false });
     expect(screen.queryByLabelText("Verified")).toBeNull();
-    rerender(
-      <MemoryRouter>
-        <PartnerCard partner={{ ...base, featured: true, verified: true }} index={0} />
-      </MemoryRouter>,
-    );
+    rerender(<PartnerCard partner={{ ...base, featured: true, verified: true }} index={0} />);
     expect(screen.getByLabelText("Verified")).toBeTruthy();
   });
 });

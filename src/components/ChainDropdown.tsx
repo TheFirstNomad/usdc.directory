@@ -45,7 +45,7 @@ const ChainDropdown = ({
       <DropdownMenuTrigger asChild>
         <button
           aria-label={`Switch network. Current: ${current.name}`}
-          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-border/60 bg-card hover:bg-muted transition-colors text-sm font-medium text-foreground focus:outline-none"
+          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-border/60 bg-card hover:bg-muted transition-colors text-sm font-medium text-foreground focus:outline-hidden"
         >
           {imgSrc ? (
             <img src={imgSrc} alt={current.shortName} className="w-5 h-5 rounded-full object-cover" />

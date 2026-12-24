@@ -24,7 +24,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { ShieldAlert, RefreshCw, DollarSign, Clock, CheckCircle, AlertTriangle, Inbox, Star, Trash2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { useToast } from "@/hooks/use-toast";
 
 interface Submission {
@@ -434,7 +434,7 @@ const SummaryCard = ({
     </CardHeader>
     <CardContent>
       {loading ? (
-        <div className="h-8 w-20 rounded bg-muted animate-pulse" />
+        <div className="h-8 w-20 rounded-[4px] bg-muted animate-pulse" />
       ) : (
         <p className="text-2xl font-bold text-foreground">{value}</p>
       )}

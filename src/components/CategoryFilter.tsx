@@ -53,7 +53,7 @@ const CategoryFilter = ({
                     <span className="truncate">{cat}</span>
                   </span>
                   {count !== undefined && count > 0 && (
-                    <span className={`ml-1 flex-shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full ${active ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>
+                    <span className={`ml-1 shrink-0 text-[10px] font-medium px-1.5 py-0.5 rounded-full ${active ? "bg-primary/20 text-primary" : "bg-muted text-muted-foreground"}`}>
                       {count}
                     </span>
                   )}

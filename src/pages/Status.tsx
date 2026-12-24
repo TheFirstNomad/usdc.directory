@@ -88,7 +88,7 @@ type CheckState = "checking" | "live" | "unreachable";
 
 const StatusDot = ({ state }: { state: CheckState }) => (
   <span
-    className={`h-2 w-2 rounded-full flex-shrink-0 ${
+    className={`h-2 w-2 rounded-full shrink-0 ${
       state === "live"
         ? "bg-emerald-500 animate-pulse"
         : state === "checking"
@@ -228,7 +228,7 @@ const Status = () => {
             >
               <div className="flex items-center justify-between mb-3">
                 <p className="font-semibold text-foreground text-sm">{n.name}</p>
-                <span className="text-[10px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded">
+                <span className="text-[10px] font-mono text-muted-foreground bg-muted px-2 py-0.5 rounded-[4px]">
                   {n.caip2}
                 </span>
               </div>

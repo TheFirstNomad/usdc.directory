@@ -269,7 +269,7 @@ export default function DeploymentStatus() {
               </div>
 
               {/* Bar trend, oldest left → newest right */}
-              <div className="flex items-end gap-[2px] h-16 mb-4 bg-muted/30 rounded p-2">
+              <div className="flex items-end gap-[2px] h-16 mb-4 bg-muted/30 rounded-[4px] p-2">
                 {[...history].reverse().map((h) => (
                   <div
                     key={h.id}

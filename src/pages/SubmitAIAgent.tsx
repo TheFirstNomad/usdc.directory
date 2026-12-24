@@ -68,9 +68,14 @@ const SubmitAIAgent = () => {
     const formData = new FormData();
     formData.append("file", logoFile);
     formData.append("wallet_address", addr.trim());
-    const { data, error } = await supabase.functions.invoke("upload-logo", { body: formData });
-    if (error) return null;
-    return data?.url || null;
+    try {
+      const res = await fetch("/api/upload-logo", { method: "POST", body: formData });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { url?: string };
+      return data?.url || null;
+    } catch {
+      return null;
+    }
   };
 
   const validateFields = () => {
@@ -82,8 +87,10 @@ const SubmitAIAgent = () => {
 
   const submitToBackend = async (chain: string, txHash: string, payerWallet: string) => {
     const logoUrl = await uploadLogo(payerWallet);
-    const { data, error } = await supabase.functions.invoke("submit-ai-agent", {
-      body: {
+    const res = await fetch("/api/submit-ai-agent", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         agent_name: agentName.trim(),
         wallet_address: payerWallet.trim(),
         description: description.trim(),
@@ -93,10 +100,10 @@ const SubmitAIAgent = () => {
         logo_url: logoUrl,
         payment_tx: txHash,
         chain,
-      },
+      }),
     });
-    if (error) throw new Error((data as Record<string, string>)?.error ?? error.message);
-    if ((data as Record<string, string>)?.error) throw new Error((data as Record<string, string>).error);
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok || data.error) throw new Error(data.error ?? `Request failed (${res.status})`);
   };
 
   // Money has moved but the listing was not saved: keep the tx hash visible and
@@ -186,7 +193,7 @@ const SubmitAIAgent = () => {
                 {agentName} is now live on USDC Directory. Verified on {success.chain}.
               </p>
               <div className="flex items-center justify-center gap-2">
-                <code className="text-xs bg-muted px-2 py-1 rounded font-mono truncate max-w-[220px]">{success.txHash}</code>
+                <code className="text-xs bg-muted px-2 py-1 rounded-[4px] font-mono truncate max-w-[220px]">{success.txHash}</code>
                 <Button variant="ghost" size="icon" className="h-7 w-7"
                   onClick={() => { navigator.clipboard.writeText(success.txHash); toast.success("Copied!"); }}>
                   <Copy className="h-3.5 w-3.5" />

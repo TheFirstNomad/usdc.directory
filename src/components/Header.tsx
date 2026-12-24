@@ -1,7 +1,7 @@
 import { Menu, X, Wallet, Sun, Moon, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useState, useMemo, useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation } from "@/lib/router-compat";
 import { useAppKit, useAppKitAccount } from "@reown/appkit/react";
 import { useTheme } from "@/components/ThemeProvider";
 import { TREASURY_ADDRESS } from "@/lib/web3";
@@ -89,7 +89,7 @@ const Header = ({ partners = [] }: HeaderProps) => {
           >
             <Search className="h-3.5 w-3.5" />
             <span>Search</span>
-            <kbd className="ml-1 font-mono text-[10px] bg-muted px-1.5 py-0.5 rounded hidden xl:inline">⌘K</kbd>
+            <kbd className="ml-1 font-mono text-[10px] bg-muted px-1.5 py-0.5 rounded-[4px] hidden xl:inline">⌘K</kbd>
           </button>
 
 

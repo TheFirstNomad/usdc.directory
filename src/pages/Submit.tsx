@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams } from "@/lib/router-compat";
 import SEO from "@/components/SEO";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -74,13 +74,12 @@ const Submit = () => {
     if (!form.logo_file) return null;
     setUploadingLogo(true);
     try {
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://ddhytszijvfejnymrwgd.supabase.co";
       const fd = new FormData();
       fd.append("file", form.logo_file);
       // Use connected wallet if available, otherwise use a generic identifier.
       // The wallet is only used for the storage filename — not for auth.
       fd.append("wallet_address", address || "");
-      const res = await fetch(`${supabaseUrl}/functions/v1/upload-logo`, { method: "POST", body: fd });
+      const res = await fetch("/api/upload-logo", { method: "POST", body: fd });
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || "Upload failed");

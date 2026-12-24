@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import PartnerCard from "@/components/PartnerCard";
 import { SearchX, ArrowUpDown, Bot, Search } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import Header from "@/components/Header";
 import ShimmerCard from "@/components/ShimmerCard";
 import Footer from "@/components/Footer";
@@ -128,7 +128,7 @@ const AIAgents = () => {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as "name" | "newest" | "score" | "boost")}
-                className="bg-transparent text-sm text-foreground font-medium outline-none cursor-pointer pr-1"
+                className="bg-transparent text-sm text-foreground font-medium outline-hidden cursor-pointer pr-1"
               >
                 <option value="boost">⚡ Boosted first</option>
                 <option value="newest">Newest</option>

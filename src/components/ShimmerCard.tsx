@@ -7,10 +7,10 @@ const ShimmerCard = forwardRef<HTMLDivElement>((_, ref) => (
       <Skeleton className="h-16 w-16 rounded-xl" />
     </div>
     <div className="p-5 space-y-3">
-      <Skeleton className="h-5 w-3/4 rounded" />
-      <Skeleton className="h-3 w-1/2 rounded" />
-      <Skeleton className="h-4 w-full rounded" />
-      <Skeleton className="h-4 w-5/6 rounded" />
+      <Skeleton className="h-5 w-3/4 rounded-[4px]" />
+      <Skeleton className="h-3 w-1/2 rounded-[4px]" />
+      <Skeleton className="h-4 w-full rounded-[4px]" />
+      <Skeleton className="h-4 w-5/6 rounded-[4px]" />
       <div className="flex gap-1.5 pt-1">
         <Skeleton className="h-5 w-16 rounded-full" />
         <Skeleton className="h-5 w-14 rounded-full" />

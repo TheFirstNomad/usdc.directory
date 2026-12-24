@@ -85,13 +85,13 @@ const HeroSection = forwardRef<HTMLElement, HeroSectionProps>(({
         {/* Search bar */}
         <div className="relative max-w-xl mx-auto">
           <div className="search-input bg-card rounded-2xl border border-border/60 flex items-center px-5 py-2.5 gap-3 ring-1 ring-primary/[0.06]">
-            <Search className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+            <Search className="h-5 w-5 text-muted-foreground shrink-0" />
             <input
               ref={inputRef}
               type="text"
               aria-label="Search merchants and services"
               placeholder={`Search ${partnerCount} merchants…`}
-              className="flex-1 bg-transparent outline-none text-foreground placeholder:text-muted-foreground/50 text-sm py-2"
+              className="flex-1 bg-transparent outline-hidden text-foreground placeholder:text-muted-foreground/50 text-sm py-2"
               value={searchQuery}
               onChange={(e) => {
                 onSearchChange(e.target.value);

@@ -8,10 +8,8 @@ export async function persistListing(
   submissionData: Record<string, unknown>,
   chain: string,
 ) {
-  const supabaseUrl =
-    import.meta.env.VITE_SUPABASE_URL || "https://ddhytszijvfejnymrwgd.supabase.co";
   const { tier: listingTier, ...listingData } = submissionData as Record<string, unknown> & { tier?: string };
-  const res = await fetch(`${supabaseUrl}/functions/v1/submit-listing`, {
+  const res = await fetch("/api/submit-listing", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

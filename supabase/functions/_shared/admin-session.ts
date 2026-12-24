@@ -45,7 +45,8 @@ export async function verifyAdminSessionToken(
   if (!secret || !token || typeof token !== "string" || token.length > 1024) return false;
   const parts = token.split(".");
   if (parts.length !== 2) return false;
-  const [payload, sig] = parts;
+  const payload = parts[0] ?? "";
+  const sig = parts[1] ?? "";
   const expected = await hmacHex(secret, payload);
   if (!safeEqual(sig, expected)) return false;
   try {

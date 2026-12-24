@@ -76,7 +76,7 @@ export default function HealthCheck() {
 function Row({ label, value, ok }: { label: string; value: string; ok: boolean }) {
   return (
     <div className="flex gap-4">
-      <span className="text-muted-foreground w-44 flex-shrink-0">{label}</span>
+      <span className="text-muted-foreground w-44 shrink-0">{label}</span>
       <span className={ok ? "text-green-400" : "text-red-400"}>{value}</span>
     </div>
   );

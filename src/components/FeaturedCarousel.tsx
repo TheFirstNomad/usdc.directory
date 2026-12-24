@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { safeLogoUrl } from "@/lib/safeUrl";
 import { BadgeCheck, Star } from "lucide-react";
 import type { Partner } from "@/lib/partners";
@@ -29,7 +29,7 @@ const FeaturedCarousel = ({ partners }: { partners: Partner[] }) => {
             <Link
               key={p.id}
               to={`/merchant/${p.id}`}
-              className="snap-start flex-shrink-0 w-56 bg-card border border-border rounded-xl p-4 hover:shadow-lg hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200 group relative overflow-hidden"
+              className="snap-start shrink-0 w-56 bg-card border border-border rounded-xl p-4 hover:shadow-lg hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200 group relative overflow-hidden"
             >
               {isBoosted && (
                 <div className="absolute top-2 right-2 text-[9px] font-bold bg-amber-400/15 text-amber-500 px-1.5 py-0.5 rounded-full">
@@ -42,7 +42,7 @@ const FeaturedCarousel = ({ partners }: { partners: Partner[] }) => {
                   alt={`${p.name} logo`}
                   width={36}
                   height={36}
-                  className="w-9 h-9 object-contain rounded-lg bg-muted/40 p-0.5 flex-shrink-0 group-hover:scale-105 transition-transform"
+                  className="w-9 h-9 object-contain rounded-lg bg-muted/40 p-0.5 shrink-0 group-hover:scale-105 transition-transform"
                   loading="lazy"
                   decoding="async"
                   onError={(e) => {
@@ -53,7 +53,7 @@ const FeaturedCarousel = ({ partners }: { partners: Partner[] }) => {
                   <div className="flex items-center gap-1">
                     <h3 className="font-semibold text-foreground text-xs truncate">{p.name}</h3>
                     {p.verified && (
-                      <BadgeCheck className="h-3 w-3 text-primary flex-shrink-0" aria-label="Verified" />
+                      <BadgeCheck className="h-3 w-3 text-primary shrink-0" aria-label="Verified" />
                     )}
                   </div>
                   {primaryCat && (

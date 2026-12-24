@@ -61,12 +61,12 @@ export default function USDCStatsTicker({ partnerCount }: { partnerCount?: numbe
   const items = STAT_ITEMS(stats);
 
   return (
-    <div className="w-full border-b border-border/50 bg-card/40 backdrop-blur-sm">
+    <div className="w-full border-b border-border/50 bg-card/40 backdrop-blur-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="flex items-center gap-0 divide-x divide-border/40 overflow-x-auto scrollbar-hide">
           {partnerCount !== undefined && partnerCount > 0 && (
-            <div className="flex items-center gap-2 px-4 py-2.5 flex-shrink-0">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+            <div className="flex items-center gap-2 px-4 py-2.5 shrink-0">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
               <div className="min-w-0">
                 <p className="text-[11px] text-muted-foreground leading-none">{partnerCount.toLocaleString()} merchants</p>
               </div>
@@ -75,9 +75,9 @@ export default function USDCStatsTicker({ partnerCount }: { partnerCount?: numbe
           {items.map(({ icon: Icon, label, value, color }) => (
             <div
               key={label}
-              className="flex items-center gap-2 px-4 py-2.5 flex-shrink-0"
+              className="flex items-center gap-2 px-4 py-2.5 shrink-0"
             >
-              <Icon className={`h-3.5 w-3.5 flex-shrink-0 ${color}`} />
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${color}`} />
               <div className="min-w-0">
                 <p className="text-[11px] text-muted-foreground leading-none whitespace-nowrap">{label}</p>
                 <p className={`text-sm font-bold leading-tight ${color}`}>{value}</p>

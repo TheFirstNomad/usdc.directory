@@ -100,11 +100,11 @@ async function newContext(browser, account, seen) {
   await context.route(/\.(png|jpe?g|webp|gif|svg|ico)(\?|$)/, (route) => route.abort());
   await context.route("https://rpc.mainnet.arc.io/**", rpc);
   await context.route("https://rpc.walletconnect.org/**", rpc);
-  await context.route("**/functions/v1/submit-listing", async (route) => {
+  await context.route("**/api/submit-listing", async (route) => {
     seen.save = JSON.parse(route.request().postData() || "{}");
     await route.fulfill({ status: 400, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ error: "mock: payment not found" }) });
   });
-  await context.route("**/functions/v1/admin-session", async (route) => {
+  await context.route("**/api/admin-session", async (route) => {
     seen.adminSession = JSON.parse(route.request().postData() || "{}");
     await route.fulfill({ status: 401, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ error: "mock: not signed by owner" }) });
   });

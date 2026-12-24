@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { motion } from "framer-motion";
 import { MapPin, ExternalLink, BadgeCheck, ArrowLeft } from "lucide-react";
 import Header from "@/components/Header";
@@ -118,7 +118,7 @@ const MapView = () => {
                       setSelectedRegion(isSelected ? null : region);
                     }
                   }}
-                  className="cursor-pointer focus:outline-none focus-visible:[&>circle:nth-of-type(2)]:stroke-primary focus-visible:[&>circle:nth-of-type(2)]:stroke-2"
+                  className="cursor-pointer focus:outline-hidden focus-visible:[&>circle:nth-of-type(2)]:stroke-primary focus-visible:[&>circle:nth-of-type(2)]:stroke-2"
                 >
                   {/* Pulse ring */}
                   <circle cx={x} cy={y} r={radius + 8} fill="hsl(var(--primary))" opacity={isSelected ? 0.15 : 0.08}>
@@ -184,11 +184,11 @@ const MapView = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
                         <h3 className="font-semibold text-sm text-foreground truncate">{p.name}</h3>
-                        {p.featured && <BadgeCheck className="h-3.5 w-3.5 text-primary flex-shrink-0" />}
+                        {p.featured && <BadgeCheck className="h-3.5 w-3.5 text-primary shrink-0" />}
                       </div>
                       <p className="text-xs text-muted-foreground truncate">{p.description}</p>
                     </div>
-                    <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
+                    <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
                   </div>
                 </Link>
               ))}

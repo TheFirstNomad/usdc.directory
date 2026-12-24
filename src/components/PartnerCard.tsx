@@ -3,7 +3,7 @@ import { safeHttpUrl } from "@/lib/safeUrl";
 import { Partner, REGION_FLAGS, CATEGORY_EMOJIS } from "@/lib/partners";
 import { Button } from "@/components/ui/button";
 import { BadgeCheck } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 
 const categoryColors: Record<string, string> = {
   "AI & Agentic Platforms": "bg-cyan-500/10 text-cyan-400",
@@ -104,7 +104,7 @@ const PartnerCard = forwardRef<HTMLDivElement, { partner: Partner; index: number
               {partner.name}
             </h3>
             {partner.verified && (
-              <BadgeCheck className="h-[18px] w-[18px] text-primary flex-shrink-0" aria-label="Verified" />
+              <BadgeCheck className="h-[18px] w-[18px] text-primary shrink-0" aria-label="Verified" />
             )}
           </div>
 

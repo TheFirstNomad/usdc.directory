@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { useAppKitAccount } from "@reown/appkit/react";
 import { useAppKit } from "@reown/appkit/react";
 import SEO from "@/components/SEO";
@@ -62,22 +62,19 @@ const MyListings = () => {
   }, [isConnected, address]);
 
   const applyBoost = async (listing: ListingItem, txHash: string) => {
-    const { data, error } = await supabase.functions.invoke("boost-listing", {
-      body: {
+    const res = await fetch("/api/boost-listing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
         partner_id: listing.id,
         wallet_address: address!.toLowerCase(),
         payment_tx: txHash,
         chain: "arc",
-      },
+      }),
     });
-    if (error) {
-      // Non-2xx replies carry the server's message in the response body.
-      let detail: string | undefined;
-      try {
-        detail = ((await (error as { context?: Response }).context?.json()) as { error?: string } | undefined)?.error;
-      } catch { /* body not JSON */ }
-      throw new Error(detail ?? error.message);
-    }
+    // Non-2xx replies carry the server's message in the response body.
+    const data = (await res.json().catch(() => ({}))) as { error?: string; boosted_until?: string };
+    if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
     setUnappliedBoost(null);
     toast({ title: "Boosted!", description: `${listing.name} featured for 30 days.` });
     setListings((prev) =>
@@ -172,7 +169,7 @@ const MyListings = () => {
             {listings.map((listing) => (
               <div key={listing.id} className="bg-card border border-border rounded-2xl p-6 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-4 flex-1 min-w-0">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0 text-2xl">
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 text-2xl">
                     {listing.logo_url ? (
                       <img src={listing.logo_url} alt={listing.name} className="w-10 h-10 rounded-lg object-cover" />
                     ) : (listing.logo_emoji || "🏢")}
@@ -195,7 +192,7 @@ const MyListings = () => {
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   {!(listing.boosted_until && new Date(listing.boosted_until).getTime() > Date.now()) && (
                     <Button
                       variant="outline"

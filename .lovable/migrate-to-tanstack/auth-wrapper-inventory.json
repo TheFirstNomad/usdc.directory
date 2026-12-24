@@ -1,0 +1,51 @@
+{
+  "library": "none",
+  "wrappers": [
+    {
+      "name": "AdminGuard",
+      "file": "src/components/AdminGuard.tsx",
+      "behavior": "renders children only when the connected wallet address matches the owner wallet; otherwise redirects to /",
+      "props": [],
+      "usages": [
+        {
+          "file": "/tmp/migrate-to-tanstack/App.tsx.bak",
+          "line": 71,
+          "openingTag": "<AdminGuard>",
+          "props": [],
+          "context": "<Route path=\"/admin/payments\" element={<AdminGuard><AdminPayments /></AdminGuard>} />"
+        },
+        {
+          "file": "/tmp/migrate-to-tanstack/App.tsx.bak",
+          "line": 72,
+          "openingTag": "<AdminGuard>",
+          "props": [],
+          "context": "<Route path=\"/admin/agents\" element={<AdminGuard><AdminAgents /></AdminGuard>} />"
+        },
+        {
+          "file": "/tmp/migrate-to-tanstack/App.tsx.bak",
+          "line": 73,
+          "openingTag": "<AdminGuard>",
+          "props": [],
+          "context": "<Route path=\"/admin/featured\" element={<AdminGuard><AdminFeatured /></AdminGuard>} />"
+        },
+        {
+          "file": "/tmp/migrate-to-tanstack/App.tsx.bak",
+          "line": 74,
+          "openingTag": "<AdminGuard>",
+          "props": [],
+          "context": "<Route path=\"/admin/listings\" element={<AdminGuard><AdminListings /></AdminGuard>} />"
+        },
+        {
+          "file": "/tmp/migrate-to-tanstack/App.tsx.bak",
+          "line": 80,
+          "openingTag": "<AdminGuard>",
+          "props": [],
+          "context": "<Route path=\"/admin/health\" element={<AdminGuard><HealthCheck /></AdminGuard>} />"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "No declared dependency matched the specified auth-library categories. The authentication gate uses a connected-wallet ownership check via useAppKitAccount instead."
+  ]
+}

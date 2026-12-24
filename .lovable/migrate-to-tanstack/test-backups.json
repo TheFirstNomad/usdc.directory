@@ -1,0 +1,14 @@
+{
+  "files": [
+    "agent-discovery.test.ts",
+    "app-startup.test.tsx",
+    "csp.test.ts",
+    "prerender.test.ts",
+    "pwa-manifest.test.ts",
+    "security-guards.test.ts",
+    "setup.ts",
+    "site-trust.test.ts",
+    "trust-pages.test.ts",
+    "wallet-identity.test.ts"
+  ]
+}

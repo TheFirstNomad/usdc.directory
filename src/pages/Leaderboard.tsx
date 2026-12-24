@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { safeLogoUrl } from "@/lib/safeUrl";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { motion } from "framer-motion";
 import { Trophy, BadgeCheck, TrendingUp, Info } from "lucide-react";
 import Header from "@/components/Header";
@@ -76,7 +76,7 @@ export default function Leaderboard() {
 
           {/* Score breakdown tooltip */}
           <div className="mt-5 inline-flex items-center gap-2 text-xs text-muted-foreground bg-card border border-border rounded-xl px-4 py-2">
-            <Info className="h-3.5 w-3.5 text-primary flex-shrink-0" />
+            <Info className="h-3.5 w-3.5 text-primary shrink-0" />
             <span>Score is calculated across {SCORE_DIMS.length} dimensions</span>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -158,26 +158,26 @@ export default function Leaderboard() {
                       to={`/merchant/${p.id}`}
                       className="flex items-center gap-4 px-5 py-3.5 hover:bg-muted/30 transition-colors group"
                     >
-                      <span className={`w-7 text-sm font-bold text-right flex-shrink-0 ${medalColor(idx + 1)}`}>
+                      <span className={`w-7 text-sm font-bold text-right shrink-0 ${medalColor(idx + 1)}`}>
                         #{idx + 1}
                       </span>
                       <img
                         src={logoUrl}
                         alt={p.name}
-                        className="w-9 h-9 rounded-lg object-contain bg-muted/50 p-0.5 flex-shrink-0"
+                        className="w-9 h-9 rounded-lg object-contain bg-muted/50 p-0.5 shrink-0"
                         onError={(e) => { e.currentTarget.src = "https://cryptologos.cc/logos/usd-coin-usdc-logo.png"; }}
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-sm text-foreground truncate">{p.name}</span>
-                          {p.verified && <BadgeCheck className="h-3.5 w-3.5 text-primary flex-shrink-0" aria-label="Verified" />}
+                          {p.verified && <BadgeCheck className="h-3.5 w-3.5 text-primary shrink-0" aria-label="Verified" />}
                         </div>
                         <p className="text-xs text-muted-foreground truncate">
                           {p.categories.slice(0, 2).map((c) => `${CATEGORY_EMOJIS[c] || ""}${c}`).join(" · ")}
                         </p>
                       </div>
                       {/* Score bar */}
-                      <div className="hidden sm:flex items-center gap-2 flex-shrink-0 w-32">
+                      <div className="hidden sm:flex items-center gap-2 shrink-0 w-32">
                         <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden">
                           <div
                             className="h-full rounded-full bg-primary transition-all duration-500"

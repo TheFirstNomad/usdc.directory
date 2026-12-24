@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ShieldAlert, RefreshCw, Pencil, Trash2, Loader2, Star, DollarSign, ArrowLeft, Check, X, Clock, FileText } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Link } from "react-router-dom";
+import { Link } from "@/lib/router-compat";
 import { useToast } from "@/hooks/use-toast";
 import { CATEGORIES as ALL_CATEGORIES } from "@/lib/partners";
 
@@ -600,7 +600,7 @@ const AdminListings = () => {
                             : [...editPartner.categories, cat];
                           setEditPartner({ ...editPartner, categories: cats });
                         }}
-                        className="w-3.5 h-3.5 rounded accent-primary"
+                        className="w-3.5 h-3.5 rounded-[4px] accent-primary"
                       />
                       <span className="text-muted-foreground">{cat}</span>
                     </label>
@@ -656,7 +656,7 @@ const AdminListings = () => {
           <div className="max-h-[60vh] overflow-y-auto -mx-6 px-6">
             {auditLoading ? (
               <div className="space-y-2">
-                {[...Array(6)].map((_, i) => <div key={i} className="h-10 rounded bg-muted animate-pulse" />)}
+                {[...Array(6)].map((_, i) => <div key={i} className="h-10 rounded-[4px] bg-muted animate-pulse" />)}
               </div>
             ) : auditEntries.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">No audit entries yet.</p>

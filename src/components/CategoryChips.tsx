@@ -16,9 +16,9 @@ const CategoryChips = ({ selectedCategories, onToggleCategory, counts = {} }: Ca
           <button
             key={cat}
             onClick={() => onToggleCategory(cat)}
-            className={`flex-shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+            className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
               active
-                ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                ? "bg-primary text-primary-foreground border-primary shadow-xs"
                 : "bg-card text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
             }`}
           >

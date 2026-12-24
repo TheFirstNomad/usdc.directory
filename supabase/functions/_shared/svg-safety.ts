@@ -19,7 +19,7 @@ export function checkSvg(text: string): string | null {
   // href / xlink:href may only point at internal fragments or embedded raster images.
   const hrefs = t.matchAll(/(?:xlink:)?href\s*=\s*["']\s*([^"']*)["']/gi);
   for (const m of hrefs) {
-    const v = m[1].trim();
+    const v = (m[1] ?? "").trim();
     if (v.startsWith("#")) continue;
     if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(v)) continue;
     return "SVG references external resources.";

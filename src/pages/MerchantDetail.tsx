@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { safeHttpUrl, safeLogoUrl } from "@/lib/safeUrl";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link, useNavigate } from "@/lib/router-compat";
 import { motion } from "framer-motion";
 import { BadgeCheck, ExternalLink, ArrowLeft, Share2, Trophy, Star, Zap } from "lucide-react";
 import Header from "@/components/Header";
@@ -210,10 +210,10 @@ const MerchantDetail = () => {
                 <div className="flex items-center gap-2 mb-2">
                   <h1 className="text-2xl font-bold text-foreground">{partner.name}</h1>
                   {partner.verified && (
-                    <BadgeCheck className="h-6 w-6 text-primary flex-shrink-0" aria-label="Verified" />
+                    <BadgeCheck className="h-6 w-6 text-primary shrink-0" aria-label="Verified" />
                   )}
                   {partner.featured && (
-                    <Star className="h-5 w-5 text-amber-500 fill-amber-500 flex-shrink-0" aria-label="Featured" />
+                    <Star className="h-5 w-5 text-amber-500 fill-amber-500 shrink-0" aria-label="Featured" />
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
@@ -367,7 +367,7 @@ const MerchantDetail = () => {
                   </Link>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="relative w-16 h-16 flex-shrink-0">
+                  <div className="relative w-16 h-16 shrink-0">
                     <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
                       <circle cx="32" cy="32" r="28" fill="none" strokeWidth="4" className="stroke-muted" />
                       <circle
