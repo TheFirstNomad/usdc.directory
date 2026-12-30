@@ -152,7 +152,10 @@ try {
     // The policy is a response header (src/start.ts); older builds used a meta tag.
     const csp = homeResp?.headers()["content-security-policy"] ?? (await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content") ?? ""));
     record("production CSP present on page", /script-src 'self'[ ;]/.test(csp) && !/unsafe-eval/.test(csp.split("script-src")[1].split(";")[0]));
-    record("app boots (heading rendered)", (await page.locator("h1").count()) > 0);
+    // The server-rendered page text also has an h1, so look for the real app: header button, no recovery screen.
+    const homeText = await page.evaluate(() => document.body.innerText);
+    record("app boots (real app rendered, no recovery screen)", !/couldn.t load/i.test(homeText) && (await page.locator('button:has-text("Connect")').count()) + (await page.locator('button:has-text("0x")').count()) > 0);
+    record("no script errors while loading the home page", !consoleErrors.some((e) => /TypeError|ReferenceError|is not defined|Cannot read properties/.test(e)), consoleErrors.find((e) => /TypeError|ReferenceError|Cannot read/.test(e))?.slice(0, 120));
     record("directory loads real listings from the backend under the CSP", (await page.locator('a[href^="/merchant/"]').count()) > 0);
     // Probe connect-src: allowed hosts answer (any status); a host outside the list is blocked.
     const probe = (url) => page.evaluate(async (u) => { try { await fetch(u, { mode: "no-cors" }); return "allowed"; } catch { return "blocked"; } }, url);

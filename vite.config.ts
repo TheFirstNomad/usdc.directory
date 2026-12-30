@@ -8,6 +8,8 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { loadEnv } from "vite";
 
 // Public (safe-to-ship) backend address and publishable key. Used when the
@@ -34,6 +36,33 @@ if (!url.includes(PROJECT_REF)) {
 const walletConnectProjectId =
   String(env["VITE_WALLET_CONNECT_PROJECT_ID"] ?? "").trim() || DEFAULT_WALLET_CONNECT_PROJECT_ID;
 
+// Browser stand-ins for the Node modules the wallet libraries import (safe-buffer, bn.js,
+// WalletConnect, readable-stream...). The Cloudflare build turns a bare `node:buffer` or
+// `node:events` import into an empty stub in the browser bundle, which crashes the wallet code
+// at load ("Cannot read properties of undefined (reading 'from')") and leaves only the
+// "couldn't load" screen. Real packages are used for the browser only; the Worker keeps the
+// runtime's own modules.
+const nodeModule = (file: string) => {
+  const full = path.resolve(process.cwd(), "node_modules", file);
+  // Fail the build loudly rather than publish a site that cannot start.
+  if (!existsSync(full)) throw new Error(`[build] Browser stand-in for a Node module is missing: ${full} (run bun install)`);
+  return full;
+};
+const BROWSER_NODE_MODULES: Record<string, string> = {
+  buffer: nodeModule("buffer/index.js"),
+  events: nodeModule("events/events.js"),
+  util: nodeModule("util/util.js"),
+  string_decoder: nodeModule("string_decoder/lib/string_decoder.js"),
+};
+const browserNodeModules = {
+  name: "usdc-directory:browser-node-modules",
+  enforce: "pre" as const,
+  resolveId(this: { environment?: { name?: string } }, source: string) {
+    if (this.environment?.name !== "client") return null;
+    return BROWSER_NODE_MODULES[source.replace(/^node:/, "")] ?? null;
+  },
+};
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
@@ -41,6 +70,7 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
+    plugins: [browserNodeModules],
     server: {
       hmr: {
         overlay: false,

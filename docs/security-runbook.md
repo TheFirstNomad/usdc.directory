@@ -59,3 +59,16 @@ Supabase functions behind `api.usdc.directory`.
 - Guard tests live in `src/test`. Lovable moved earlier copies into `.lovable/migrate-to-tanstack/test-backups/`
   during the migration; the working copies are the ones in `src/test`.
 - Domain renewal (expires 2027-02-11), transfer lock and DNSSEC are still manual steps.
+
+## Blank "couldn't load" page after publishing (Dec 30, 2026)
+
+Cause: the Cloudflare build replaced `node:buffer`, `node:events`, `node:util` and `node:string_decoder`
+with empty stubs in the browser bundle. The wallet code (safe-buffer and others) then crashed at load
+("Cannot read properties of undefined (reading 'from')") and the app showed only the recovery screen.
+A build with Nitro's `node-server` preset hid the problem, so local checks passed while production failed.
+
+- `vite.config.ts` now maps those four modules to real browser packages for the client bundle only.
+- Always test the Cloudflare build: `bunx vite build`, `bunx wrangler dev -c .output/server/wrangler.json --port 4174`,
+  then `E2E_BASE=http://127.0.0.1:4174 node scripts/e2e-prod.mjs`.
+- `node scripts/check-bundle.mjs` fails if any browser script still imports an empty Node-module stub.
+- If the site shows "couldn't load" again, open DevTools: the first console error names the failing library.

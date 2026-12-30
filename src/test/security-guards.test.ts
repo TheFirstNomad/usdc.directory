@@ -99,3 +99,19 @@ describe("trust pages", () => {
     expect(read("src/pages/Fees.tsx")).toContain("EVM_TREASURY");
   });
 });
+
+describe("browser build guards", () => {
+  const read2 = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8");
+
+  it("maps the Node modules the wallet code needs to real browser packages", () => {
+    const vite = read2("vite.config.ts");
+    expect(vite).toContain("usdc-directory:browser-node-modules");
+    for (const m of ["buffer", "events", "util", "string_decoder"]) expect(vite).toContain(`${m}: nodeModule(`);
+    // Only the browser bundle; the Worker keeps the runtime's own modules.
+    expect(vite).toContain('this.environment?.name !== "client"');
+  });
+
+  it("ships a bundle check for empty Node-module stubs", () => {
+    expect(read2("scripts/check-bundle.mjs")).toContain("__vite-browser-external");
+  });
+});
