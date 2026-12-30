@@ -38,3 +38,24 @@ Agent listings also charged 3 USDC from the UI while advertising 1 USDC; the ext
 - Blockaid: https://report.blockaid.io/verifiedProject and https://report.blockaid.io/mistake
 - Reply on the existing Blockaid ticket with links to /fees, /privacy, /terms and example listing transaction hashes.
 - Check status: `curl "https://dapp-scanning.api.cx.metamask.io/scan?url=https://usdc.directory"` (cleared when `recommendedAction` is `NONE`).
+
+
+## Production build and checks (updated Dec 30, 2026)
+
+The app is a TanStack Start server-rendered site on Cloudflare Workers (since Dec 24). Payment routes
+live in `src/routes/api/*` and `src/lib/backend/*`; the paid agent API and MCP server are still
+Supabase functions behind `api.usdc.directory`.
+
+- Install with `bun` 1.5 or newer. Older bun versions cannot read `bun.lock` (lockfile v2) and silently
+  resolve different package versions, which breaks the build (`@noble/hashes` mismatch).
+- The CSP is a response header from `src/start.ts` using `src/lib/csp.ts`. When a page starts calling a
+  new host from the browser, add it there; `src/test/csp.test.ts` checks the hosts the status page uses.
+- Local production-mode check: `NITRO_PRESET=node-server bunx vite build`, then
+  `PORT=4173 HOST=127.0.0.1 node .output/server/index.mjs`, then `node scripts/e2e-prod.mjs`
+  (needs Playwright's chromium-headless-shell, its system libraries and an emoji font; see the script header).
+- `scripts/check-crawlers.sh` checks the live site, the paid API and the MCP server (never pays).
+- Crawlers: each public route sends its own head, plus a short visually hidden text summary inside the
+  loading shell (`src/lib/page-summary.ts`). Private pages get none.
+- Guard tests live in `src/test`. Lovable moved earlier copies into `.lovable/migrate-to-tanstack/test-backups/`
+  during the migration; the working copies are the ones in `src/test`.
+- Domain renewal (expires 2027-02-11), transfer lock and DNSSEC are still manual steps.

@@ -7,6 +7,8 @@ interface AppBootstrapProps {
   loadApp?: () => Promise<AppModule>;
   /** The current page; rendered inside the loaded app providers. */
   children?: ReactNode;
+  /** Extra content for the loading shell (hidden page text for crawlers). */
+  shellExtra?: ReactNode;
 }
 
 // The providers pull in the wallet libraries, which only work in a browser. On the server
@@ -15,7 +17,7 @@ const defaultLoadApp: () => Promise<AppModule> = import.meta.env.SSR
   ? () => new Promise<AppModule>(() => {})
   : () => import("../AppProviders.tsx");
 
-const AppBootstrap = ({ loadApp = defaultLoadApp, children }: AppBootstrapProps) => {
+const AppBootstrap = ({ loadApp = defaultLoadApp, children, shellExtra }: AppBootstrapProps) => {
   const [LoadedApp, setLoadedApp] = useState<ComponentType<{ children?: ReactNode }> | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -41,6 +43,7 @@ const AppBootstrap = ({ loadApp = defaultLoadApp, children }: AppBootstrapProps)
     return (
       <main className="min-h-screen bg-background flex items-center justify-center" aria-label="Loading USDC Directory">
         <div className="h-8 w-8 rounded-full border-2 border-primary/30 border-t-primary animate-spin" />
+        {shellExtra}
       </main>
     );
   }

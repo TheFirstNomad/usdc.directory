@@ -55,8 +55,9 @@ export const RPC_HOSTS = [
 /**
  * Other third-party APIs the pages call from the browser.
  *  - api.coingecko.com: live USDC supply on the home page ticker.
+ *  - api.usdc.directory: the /status page checks the paid API and MCP server from the browser.
  */
-export const API_HOSTS = ["https://api.coingecko.com"] as const;
+export const API_HOSTS = ["https://api.coingecko.com", "https://api.usdc.directory"] as const;
 
 /** Frames the wallet connection flow opens. */
 export const FRAME_HOSTS = [

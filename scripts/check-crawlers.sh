@@ -42,10 +42,13 @@ echo "== Page content without JavaScript =="
 body=$(curl -s -m 20 -A "GPTBot/1.1" "$SITE/ai-agents")
 echo "$body" | grep -q "<title>AI Agents Accepting USDC" && pass "/ai-agents has its own title" || fail "/ai-agents still returns the generic shell title"
 echo "$body" | grep -q 'rel="canonical" href="https://usdc.directory/ai-agents"' && pass "/ai-agents has a canonical link" || fail "/ai-agents has no page-specific canonical"
+echo "$body" | grep -q 'data-ssr-summary' && pass "/ai-agents has readable text without JavaScript" || fail "/ai-agents has no page text in the server response"
+code=$(curl -s -o /dev/null -w "%{http_code}" -m 20 -A "GPTBot/1.1" "$SITE/this-page-does-not-exist")
+[ "$code" = "404" ] && pass "unknown pages return a real 404" || fail "unknown page returned $code (expected 404)"
 mid=$(curl -s -m 20 "$SITE/sitemap.xml" | grep -oE "/merchant/[0-9a-f-]{36}" | head -1)
 if [ -n "$mid" ]; then
   mb=$(curl -s -m 20 -A "ClaudeBot/1.0" "$SITE$mid")
-  echo "$mb" | grep -q 'data-static-fallback' && pass "$mid has readable text without JavaScript" || fail "$mid is still an empty shell"
+  echo "$mb" | grep -q 'data-ssr-summary' && pass "$mid has readable text without JavaScript" || fail "$mid is still an empty shell"
 fi
 
 echo "== API and MCP at $API =="

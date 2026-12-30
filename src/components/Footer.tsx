@@ -113,10 +113,7 @@ const Footer = () => (
           © {new Date().getFullYear()} USDC Directory. All rights reserved.
         </p>
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span>All systems operational</span>
-          </div>
+          <a href="/status" className="hover:text-foreground transition-colors">Live network status</a>
           <span className="text-border select-none">|</span>
           <a href="/privacy" className="hover:text-foreground transition-colors">Privacy</a>
           <a href="/terms" className="hover:text-foreground transition-colors">Terms</a>

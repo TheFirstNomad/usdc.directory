@@ -6,12 +6,15 @@ import {
   Scripts,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import AppBootstrap from "@/components/AppBootstrap";
+import StaticSummary from "@/components/StaticSummary";
+import type { MerchantMeta } from "@/lib/merchant-meta";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { ServerPage } from "@/lib/route-page";
 
@@ -96,12 +99,16 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const merchant = useRouterState({
+    select: (s) => (s.matches.find((m) => m.routeId === "/merchant/$id")?.loaderData ?? null) as MerchantMeta | null,
+  });
   // The wallet, theme and toast providers live in src/AppProviders.tsx. AppBootstrap loads
   // them in the browser only and shows the recovery screen if they fail to start.
   return (
     <QueryClientProvider client={queryClient}>
       <ErrorBoundary>
-        <AppBootstrap>
+        <AppBootstrap shellExtra={<StaticSummary pathname={pathname} merchant={merchant} />}>
           <Outlet />
         </AppBootstrap>
       </ErrorBoundary>

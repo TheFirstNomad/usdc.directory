@@ -147,16 +147,18 @@ try {
     page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text()); });
     page.on("pageerror", (e) => consoleErrors.push("pageerror: " + e.message));
     // Needs an emoji font in the sandbox (FONTCONFIG_FILE); headless Chromium crashes without one.
-    await page.goto(BASE, { waitUntil: "load", timeout: 90000 });
+    const homeResp = await page.goto(BASE, { waitUntil: "load", timeout: 90000 });
     await page.locator('a[href^="/merchant/"]').first().waitFor({ timeout: 45000 }).catch(() => {});
-    const csp = await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content") ?? "");
-    record("production CSP present on page", /script-src 'self';/.test(csp) && !/unsafe-eval/.test(csp.split("script-src")[1].split(";")[0]));
+    // The policy is a response header (src/start.ts); older builds used a meta tag.
+    const csp = homeResp?.headers()["content-security-policy"] ?? (await page.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute("content") ?? ""));
+    record("production CSP present on page", /script-src 'self'[ ;]/.test(csp) && !/unsafe-eval/.test(csp.split("script-src")[1].split(";")[0]));
     record("app boots (heading rendered)", (await page.locator("h1").count()) > 0);
     record("directory loads real listings from the backend under the CSP", (await page.locator('a[href^="/merchant/"]').count()) > 0);
     // Probe connect-src: allowed hosts answer (any status); a host outside the list is blocked.
     const probe = (url) => page.evaluate(async (u) => { try { await fetch(u, { mode: "no-cors" }); return "allowed"; } catch { return "blocked"; } }, url);
     record("CSP allows the backend host", (await probe("https://ddhytszijvfejnymrwgd.supabase.co/rest/v1/")) === "allowed");
     record("CSP allows the USDC supply API (home ticker)", (await probe("https://api.coingecko.com/api/v3/ping")) === "allowed");
+    record("CSP allows the paid API host (status page checks)", (await probe("https://api.usdc.directory/")) === "allowed");
     record("CSP allows WalletConnect RPC", (await probe("https://rpc.walletconnect.org/v1/")) === "allowed");
     record("CSP blocks an unlisted host", (await probe("https://example.com/")) === "blocked");
     const inlineRan = await page.evaluate(() => {
@@ -166,6 +168,30 @@ try {
       return window.__inlineRan === true;
     });
     record("CSP blocks inline scripts", inlineRan === false);
+
+    // Other routes must render without the "couldn't load" recovery screen or a dead pay card.
+    const visit = async (path, waitMs = 6000) => {
+      const pg = await ctx.newPage();
+      const errs = [];
+      pg.on("pageerror", (e) => errs.push(e.message.slice(0, 120)));
+      pg.on("console", (m) => { if (m.type() === "error" && /hydrat|#418|#423|#425/i.test(m.text())) errs.push("hydration: " + m.text().slice(0, 100)); });
+      await pg.goto(BASE + path, { waitUntil: "load", timeout: 90000 });
+      await pg.waitForTimeout(waitMs);
+      const text = await pg.evaluate(() => document.body.innerText);
+      await pg.close();
+      return { text, errs };
+    };
+    for (const route of ["/fees", "/privacy", "/terms", "/about", "/ai-agents", "/api-docs", "/submit", "/submit/ai-agent"]) {
+      const r = await visit(route);
+      record(`route ${route} renders (no recovery screen, no page errors)`, !/couldn.t load/i.test(r.text) && r.errs.length === 0 && r.text.length > 200, r.errs[0]);
+    }
+    const st = await visit("/status", 9000);
+    record("/status shows the paid API as reachable", !/Unreachable right now/i.test(st.text) && /Paid Agent API/i.test(st.text));
+    const firstMerchant = await page.locator('a[href^="/merchant/"]').first().getAttribute("href");
+    if (firstMerchant) {
+      const m = await visit(firstMerchant);
+      record("merchant page has no dead 'Send USDC' card", !/Send USDC/i.test(m.text) && m.text.length > 200);
+    }
 
     // 2. Wallet connect through the AppKit modal.
     const how = await connectViaModal(page);
