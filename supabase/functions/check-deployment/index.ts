@@ -5,7 +5,7 @@
 // rejected so the function cannot be used as a request-forwarder against the
 // internal Supabase / cloud network.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { verifyAdminSessionToken } from "../_shared/admin-session.ts";
+import { verifyAdminSession } from "../_shared/admin-session.ts";
 
 const OWNER = "0x13fa78ab20762c8f49b58d44dbc177a2adb94d7c";
 
@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
     // Only the owner (valid admin pass) may choose which allowlisted URL is checked.
     const pass = req.headers.get("x-admin-session") ?? "";
     const isAdmin = pass
-      ? await verifyAdminSessionToken(Deno.env.get("ADMIN_SESSION_SECRET") ?? "", pass, OWNER)
+      ? await verifyAdminSession(createClient(SUPABASE_URL, SERVICE_ROLE), Deno.env.get("ADMIN_SESSION_SECRET") ?? "", pass, OWNER)
       : false;
     if (req.method === "POST" && isAdmin) {
       const body = await req.json().catch(() => ({}));

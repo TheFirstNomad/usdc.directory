@@ -5,13 +5,15 @@
  * (verifyAdmin in _shared/admin-auth.ts). This guard provides a clean
  * UX redirect rather than showing an empty table shell to non-owners.
  *
+ * The admin pass itself is cancelled by AdminSessionWatcher on disconnect.
+ *
  * Usage: wrap any /admin/* route element with <AdminGuard>.
  */
 
 import { useEffect, useState } from "react";
 import { Navigate } from "@/lib/router-compat";
 import { useAppKitAccount } from "@reown/appkit/react";
-import { OWNER_WALLET, clearAdminAuth } from "@/lib/adminAuth";
+import { OWNER_WALLET } from "@/lib/adminAuth";
 
 interface AdminGuardProps {
   children: React.ReactNode;
@@ -31,11 +33,6 @@ const AdminGuard = ({ children }: AdminGuardProps) => {
     isConnected &&
     !!address &&
     address.toLowerCase() === OWNER_WALLET.toLowerCase();
-
-  // Forget the admin pass once the owner wallet disconnects or switches.
-  useEffect(() => {
-    if (checked && !isAdmin) clearAdminAuth();
-  }, [checked, isAdmin]);
 
   if (!checked) {
     return (

@@ -7,6 +7,7 @@ export const Route = createFileRoute("/api/admin-session")({
   server: {
     handlers: {
       POST: ({ request }) => handle(request),
+      DELETE: ({ request }) => handle(request),
     },
   },
 });

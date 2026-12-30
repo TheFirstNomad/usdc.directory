@@ -11,6 +11,7 @@ import { Web3Provider } from "@/components/Web3Provider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ChainProvider } from "@/contexts/ChainContext";
 import CanonicalHostBanner from "@/components/CanonicalHostBanner";
+import AdminSessionWatcher from "@/components/AdminSessionWatcher";
 
 const RouteFallback = () => (
   <div className="min-h-screen flex items-center justify-center bg-background">
@@ -27,6 +28,7 @@ const AppProviders = ({ children }: { children?: ReactNode }) => (
   <HelmetProvider>
     <ThemeProvider>
     <Web3Provider>
+    <AdminSessionWatcher />
     <ChainProvider>
       <TooltipProvider>
         <Toaster />

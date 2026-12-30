@@ -5,7 +5,8 @@
  * `admin-session` backend function verifies it (owner wallet, fresh, never
  * used before) and returns a short-lived signed admin pass. All admin
  * requests then send that pass, so MetaMask is not asked again until the
- * pass expires, the wallet changes, or the tab closes.
+ * pass expires, the wallet changes, or the tab closes. Disconnecting or
+ * switching the wallet also cancels the pass on the server.
  */
 
 import { FUNCTIONS_BASE } from "@/lib/functionsUrl";
@@ -14,6 +15,8 @@ import { FUNCTIONS_BASE } from "@/lib/functionsUrl";
 export const OWNER_WALLET = "0x13FA78ab20762c8F49B58D44DBc177a2Adb94D7c";
 
 const STORAGE_KEY = "usdc-directory-admin-session";
+/** A signed-out pass whose cancellation the server has not confirmed yet. */
+const PENDING_KEY = "usdc-directory-admin-signout";
 /** Refresh slightly before the server-side expiry. */
 const EXPIRY_MARGIN_MS = 60_000;
 
@@ -59,12 +62,16 @@ function sessionHeaders(address: string, token: string): Record<string, string> 
   };
 }
 
+/** Increases on every sign-out, so a sign-in still in progress cannot outlive it. */
+let signOutCount = 0;
+
 let inflight: { addr: string; promise: Promise<StoredSession> } | null = null;
 
 async function createSession(
   address: string,
   signMessage: (args: any) => Promise<string>,
 ): Promise<StoredSession> {
+  const startedAt = signOutCount;
   const timestamp = Date.now();
   const signature = await signMessage({ message: buildAdminMessage(timestamp) });
   const res = await fetch(`${FUNCTIONS_BASE}/admin-session`, {
@@ -87,6 +94,10 @@ async function createSession(
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   } catch {
     /* storage unavailable — pass stays valid for this request only */
+  }
+  if (signOutCount !== startedAt) {
+    await endAdminSession();
+    throw new Error("Wallet disconnected during admin sign-in");
   }
   return session;
 }
@@ -118,7 +129,45 @@ export async function getAdminAuthHeaders(
   return sessionHeaders(address, session.token);
 }
 
-/** Forget the stored admin pass (on disconnect, wallet change, or rejection). */
+/** True while this tab holds an admin pass. */
+export function hasAdminSession(): boolean {
+  return readSession(OWNER_WALLET) !== null;
+}
+
+/** Asks the server to cancel a signed-out pass; kept for the next try if it can't be reached. */
+export async function flushAdminSignOut(): Promise<void> {
+  try {
+    const token = sessionStorage.getItem(PENDING_KEY);
+    if (!token) return;
+    const res = await fetch(`${FUNCTIONS_BASE}/admin-session`, {
+      method: "DELETE",
+      headers: { "x-admin-session": token },
+      keepalive: true,
+    });
+    // 401/403: the pass is already expired or cancelled.
+    if (!res.ok && res.status !== 401 && res.status !== 403) return;
+    if (sessionStorage.getItem(PENDING_KEY) === token) sessionStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* offline or storage unavailable: retried on the next page load */
+  }
+}
+
+/** Signs the owner out: forgets the pass here and cancels it on the server. */
+export async function endAdminSession(): Promise<void> {
+  signOutCount++;
+  const session = readSession(OWNER_WALLET);
+  if (session) {
+    try {
+      sessionStorage.setItem(PENDING_KEY, session.token);
+    } catch {
+      /* ignore */
+    }
+  }
+  clearAdminAuth();
+  await flushAdminSignOut();
+}
+
+/** Forget the stored admin pass locally (the server already rejected it). */
 export function clearAdminAuth() {
   try {
     sessionStorage.removeItem(STORAGE_KEY);

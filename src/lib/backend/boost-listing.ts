@@ -12,6 +12,8 @@ const corsHeaders: Record<string, string> = {};
 const BOOST_FEE_UNITS = 25_000_000n; // 25 USDC (6-decimal base units)
 const MAX_FEATURED_SLOTS = 8;
 const BOOST_DAYS = 30;
+/** Payment states of listings that are visible in the directory. */
+const PUBLISHED_STATUSES = ["confirmed", "finished", "sending"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const json = (body: unknown, status = 200) =>
@@ -40,17 +42,6 @@ export async function handle(req: Request): Promise<Response> {
 
     const supabase = adminClient();
 
-    // Ownership check
-    const { data: partner, error: pErr } = await supabase
-      .from("partners")
-      .select("id, wallet_address, featured, boosted_until")
-      .eq("id", partner_id)
-      .single();
-    if (pErr || !partner) return json({ error: "Listing not found" }, 404);
-
-    // Whether a payment was already used is only revealed after the payment is
-    // verified and the payer is proven to own this listing (claimPayment below).
-
     // Active featured slots, not counting this listing (it may already hold one).
     const countActive = async () => {
       const now = new Date().toISOString();
@@ -62,10 +53,6 @@ export async function handle(req: Request): Promise<Response> {
         .or(`boosted_until.is.null,boosted_until.gt.${now}`);
       return count ?? 0;
     };
-    if ((await countActive()) >= MAX_FEATURED_SLOTS) {
-      return json({ error: `All ${MAX_FEATURED_SLOTS} featured slots are currently taken. Check back soon or contact us.` }, 409);
-    }
-
     // Verify the on-chain USDC transfer to the treasury
     const verified = await verifyUsdcPayment(chainKey, payment_tx, BOOST_FEE_UNITS, { signerHint: wallet_address });
     if (!verified.ok) {
@@ -78,8 +65,26 @@ export async function handle(req: Request): Promise<Response> {
     if (!verifiedPayer || verifiedPayer === "unknown") {
       return json({ error: "Could not determine the paying wallet from the transaction" }, 402);
     }
-    if ((partner.wallet_address || "").toLowerCase() !== verifiedPayer) {
-      return json({ error: "The paying wallet is not the owner of this listing" }, 403);
+
+    // The listing is looked up only now, and a missing, unpublished or
+    // someone else's listing all get the same answer, so this endpoint never
+    // reveals whether an unpublished listing exists.
+    const { data: partner, error: pErr } = await supabase
+      .from("partners")
+      .select("id, wallet_address, featured, boosted_until")
+      .eq("id", partner_id)
+      .in("payment_status", PUBLISHED_STATUSES)
+      .maybeSingle();
+    if (pErr) {
+      console.error("boost-listing lookup failed:", pErr.message);
+      return json({ error: "Listing lookup unavailable, please retry shortly" }, 503);
+    }
+    if (!partner || (partner.wallet_address || "").toLowerCase() !== verifiedPayer) {
+      return json({ error: "The paying wallet does not own a published listing with this id. Your payment was not used." }, 403);
+    }
+
+    if ((await countActive()) >= MAX_FEATURED_SLOTS) {
+      return json({ error: `All ${MAX_FEATURED_SLOTS} featured slots are currently taken. Your payment was not used; retry later or contact us.` }, 409);
     }
 
     // Consume the transaction exactly once across every paid feature.

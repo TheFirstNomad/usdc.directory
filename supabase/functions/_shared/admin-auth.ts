@@ -4,7 +4,7 @@
 // timestamped owner-wallet signature (replays rejected via admin_sig_nonces).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { recoverMessageAddress } from "https://esm.sh/viem@2.21.55";
-import { verifyAdminSessionToken } from "./admin-session.ts";
+import { verifyAdminSession } from "./admin-session.ts";
 
 export const OWNER_WALLET = "0x13FA78ab20762c8F49B58D44DBc177a2Adb94D7c".toLowerCase();
 const MAX_AGE_MS = 5 * 60 * 1000;
@@ -51,7 +51,7 @@ export async function verifyAdmin(
     const headerAddr = req.headers.get("x-admin-address")?.toLowerCase();
     if (headerAddr && headerAddr !== OWNER_WALLET) return false;
     const secret = Deno.env.get("ADMIN_SESSION_SECRET") ?? "";
-    return await verifyAdminSessionToken(secret, session, OWNER_WALLET);
+    return await verifyAdminSession(supabase, secret, session, OWNER_WALLET);
   }
   return await verifyAdminSignature(req, supabase);
 }

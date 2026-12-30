@@ -48,6 +48,28 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_sessions: {
+        Row: {
+          admin_address: string
+          created_at: string
+          expires_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_address: string
+          created_at?: string
+          expires_at: string
+          id: string
+        }
+        Update: {
+          admin_address?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
       admin_sig_nonces: {
         Row: {
           admin_address: string

@@ -4,7 +4,7 @@
 // the admin-session function after one wallet signature) or a one-shot
 // timestamped owner-wallet signature (replays rejected via admin_sig_nonces).
 import { recoverMessageAddress } from "viem";
-import { verifyAdminSessionToken } from "../../../supabase/functions/_shared/admin-session";
+import { verifyAdminSession } from "../../../supabase/functions/_shared/admin-session";
 import type { AdminClient } from "./supabase-admin";
 
 export const OWNER_WALLET = "0x13FA78ab20762c8F49B58D44DBc177a2Adb94D7c".toLowerCase();
@@ -52,7 +52,7 @@ export async function verifyAdmin(
     const headerAddr = req.headers.get("x-admin-address")?.toLowerCase();
     if (headerAddr && headerAddr !== OWNER_WALLET) return false;
     const secret = process.env["ADMIN_SESSION_SECRET"] ?? "";
-    return await verifyAdminSessionToken(secret, session, OWNER_WALLET);
+    return await verifyAdminSession(supabase, secret, session, OWNER_WALLET);
   }
   return await verifyAdminSignature(req, supabase);
 }
