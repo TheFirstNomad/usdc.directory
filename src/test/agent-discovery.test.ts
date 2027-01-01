@@ -71,7 +71,7 @@ describe("agent docs and API stay consistent", () => {
 
   it("the paid API and the website agree on what counts as an agent", () => {
     const core = src("supabase/functions/_shared/agents-core.ts");
-    const web = src("src/lib/partners.ts");
+    const web = src("src/lib/categories.ts");
     expect(core).toContain(
       'AGENT_CATEGORIES = ["AI Agents", "AI Agents & Automation"]',
     );

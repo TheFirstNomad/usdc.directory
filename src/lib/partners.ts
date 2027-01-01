@@ -1,4 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { LISTING_CATEGORIES, AGENT_CATEGORY_LABELS } from "@/lib/categories";
+export { AGENT_CATEGORY_LABELS };
 
 export interface Partner {
   id: string;
@@ -40,7 +42,6 @@ export async function fetchPartners(): Promise<FetchResult<Partner[]>> {
 }
 
 // Same labels the paid API uses (supabase/functions/_shared/agents-core.ts AGENT_CATEGORIES).
-export const AGENT_CATEGORY_LABELS = ["AI Agents", "AI Agents & Automation"];
 
 // The public view has the same columns as the table's public fields; cast the name, not the client.
 const PARTNERS_VIEW = "partners_public" as unknown as "partners";
@@ -75,29 +76,8 @@ export async function fetchFeaturedPartners(): Promise<FetchResult<Partner[]>> {
   return { data: (data as unknown as Partner[]) || [], error: null };
 }
 
-// Updated category list per usdc.directory spec
-export const CATEGORIES = [
-  "AI & Agentic Platforms",
-  "Bridge Apps",
-  "Bridge SDKs",
-  "DeFi Apps",
-  "Digital Wallets",
-  "Due Diligence & Advisory",
-  "Exchange",
-  "Financial Services",
-  "Gaming",
-  "Infrastructure & DevTools",
-  "Lending & Credit",
-  "Merchant / Retail",
-  "On / Off Ramp",
-  "Payments",
-  "Payroll & Accounting",
-  "Real Estate",
-  "Remittances",
-  "Staking & Yield",
-  "Stablecoin Protocol",
-  "Travel",
-];
+// The form list lives in src/lib/categories.ts (shared with the server).
+export const CATEGORIES: string[] = [...LISTING_CATEGORIES];
 
 export const REGIONS = [
   "Global",

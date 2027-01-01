@@ -18,7 +18,9 @@ import { adminClient } from "./supabase-admin";
  */
 
 import { verifyUsdcPayment, claimPayment, releasePayment, normalizeChainKey, EVM_CHAINS, NON_EVM_KEYS } from "./payment-verify";
-import { safeHttpUrl, cleanText } from "../../../supabase/functions/_shared/input-safety";
+import { safeHttpUrl, cleanText, canonicalWallet } from "../../../supabase/functions/_shared/input-safety";
+import { isAllowedCategory, MAX_LISTING_CATEGORIES } from "../categories";
+import { MAX_FEATURED_SLOTS } from "../featuredLimits";
 
 const corsHeaders: Record<string, string> = {};
 
@@ -31,12 +33,8 @@ const FEE_UPDATE      = 1_000_000n;  // 1 USDC — edit an existing listing
 const SUPPORTED_CHAINS = new Set<string>([...Object.keys(EVM_CHAINS), ...NON_EVM_KEYS]);
 
 
-const ALLOWED_CATEGORIES = new Set([
-  "AI & Agentic Platforms","Bridge Apps","Bridge SDKs","DeFi Apps","Digital Wallets",
-  "Due Diligence & Advisory","Ecommerce","Exchanges","Fintechs","Gaming",
-  "Infrastructure Providers","Market Makers","Marketplaces","Neobanks","OTC Desks",
-  "Payments","PR & Communications","Remittances","Security","AI Agents",
-]);
+// Categories are validated with src/lib/categories.ts, the same list the listing form uses.
+
 const ALLOWED_REGIONS = new Set([
   "Global","Africa","Europe","Asia","North America","South America","Other",
 ]);
@@ -64,8 +62,8 @@ function validateData(data: any): { ok: true; out: any } | { ok: false; error: s
     contact_email = e;
   }
   const categories: string[] = Array.isArray(data.categories) ? data.categories.map(String) : [];
-  if (categories.length > 5) return { ok: false, error: "Max 5 categories" };
-  for (const c of categories) if (!ALLOWED_CATEGORIES.has(c)) return { ok: false, error: `Invalid category: ${c}` };
+  if (categories.length > MAX_LISTING_CATEGORIES) return { ok: false, error: `Max ${MAX_LISTING_CATEGORIES} categories` };
+  for (const c of categories) if (!isAllowedCategory(c)) return { ok: false, error: `Invalid category: ${c}` };
 
   const region = data.region ? String(data.region) : "Global";
   if (!ALLOWED_REGIONS.has(region)) return { ok: false, error: `Invalid region: ${region}` };
@@ -85,10 +83,12 @@ export async function handle(req: Request): Promise<Response> {
   try {
     const supabase = adminClient();
 
-    const body = await req.json();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the body is validated field by field below
+    let body: Record<string, any> | null = null;
+    try { body = await req.json(); } catch { return json({ error: "Request body must be valid JSON" }, 400); }
     const { type, tx_hash, wallet_address, data } = body ?? {};
-    const chain = normalizeChainKey(body?.chain);
-    const tier = String(body?.tier ?? "standard").toLowerCase() === "featured" ? "featured" : "standard";
+    const chain = normalizeChainKey(body?.["chain"]);
+    const tier = String(body?.["tier"] ?? "standard").toLowerCase() === "featured" ? "featured" : "standard";
 
     if (type !== "listing" && type !== "update")
       return json({ error: "type must be 'listing' or 'update'" }, 400);
@@ -146,8 +146,25 @@ export async function handle(req: Request): Promise<Response> {
         return json({ error: "The paying wallet does not own a listing with this id. Your payment was not used." }, 403);
     }
 
+    // A featured listing takes a carousel slot, so the same 8-slot cap as boosts applies.
+    // The payment is not consumed when the cap is reached, so it can be used for a standard listing.
+    if (type === "listing" && tier === "featured") {
+      const nowIso = new Date().toISOString();
+      const { count: takenSlots } = await supabase
+        .from("partners")
+        .select("id", { count: "exact", head: true })
+        .eq("featured", true)
+        .or(`boosted_until.is.null,boosted_until.gt.${nowIso}`);
+      if ((takenSlots ?? 0) >= MAX_FEATURED_SLOTS) {
+        return json({ error: `All ${MAX_FEATURED_SLOTS} featured slots are taken. Your payment was not used; choose a standard listing instead, or try again later.` }, 409);
+      }
+    }
+
     // Consume the transaction exactly once across every paid feature.
-    const claim = await claimPayment(supabase, chain, tx_hash, `submit-listing:${type}`);
+    const claim = await claimPayment(supabase, chain, tx_hash, `submit-listing:${type}`, {
+      amountUsdc: Number(requiredFee) / 1_000_000,
+      payer: canonicalWallet(String(verification.payer)),
+    });
     if (!claim.ok) {
       return claim.reason === "used"
         ? json({ error: "Transaction hash already used" }, 409)
@@ -165,7 +182,7 @@ export async function handle(req: Request): Promise<Response> {
         .from("partners")
         .insert({
           name: company_name, description, website, categories, region, logo_url,
-          wallet_address: verifiedPayer,
+          wallet_address: canonicalWallet(String(verification.payer)),
           payment_status: "confirmed",
           payment_id: dedupKey,
           networks: [chain],
@@ -185,7 +202,7 @@ export async function handle(req: Request): Promise<Response> {
         contact_email: contact_email || "not-provided@usdc.directory",
         website: website || "https://usdc.directory",
         description, categories, region, logo_url,
-        wallet_address: verifiedPayer,
+        wallet_address: canonicalWallet(String(verification.payer)),
         payment_id: dedupKey,
         payment_status: "confirmed",
         payment_amount: paymentAmountUsdc,
@@ -211,7 +228,7 @@ export async function handle(req: Request): Promise<Response> {
       contact_email: contact_email || "not-provided@usdc.directory",
       website: website || "https://usdc.directory",
       description, categories, region,
-      wallet_address: verifiedPayer,
+      wallet_address: canonicalWallet(String(verification.payer)),
       payment_id: dedupKey,
       payment_status: "confirmed",
       payment_amount: Number(requiredFee) / 1_000_000,

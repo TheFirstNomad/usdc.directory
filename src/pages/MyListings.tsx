@@ -7,59 +7,34 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { supabase } from "@/integrations/supabase/client";
 import { Wallet, Pencil, ExternalLink, Plus, Zap } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { FEE_BOOST_USDC } from "@/lib/listingFees";
 import PaymentExplainer from "@/components/PaymentExplainer";
 import { useUsdcTransfer } from "@/hooks/useUsdcTransfer";
+import { useOwnerListings, type OwnedListing } from "@/hooks/useOwnerListings";
+import { hasFreeFeaturedSlot, MAX_FEATURED_SLOTS } from "@/lib/featuredSlots";
 
-interface ListingItem {
-  id: string;
-  name: string;
-  description: string;
-  logo_url: string | null;
-  logo_emoji: string | null;
-  categories: string[];
-  boosted_until?: string | null;
-}
+type ListingItem = OwnedListing;
+
+const UNAPPLIED_BOOST_KEY = "usdcdir:unapplied-boost";
+const readUnapplied = (): { listingId: string; txHash: string } | null => {
+  try { const v = JSON.parse(sessionStorage.getItem(UNAPPLIED_BOOST_KEY) ?? "null"); return v?.listingId && v?.txHash ? v : null; } catch { return null; }
+};
+const writeUnapplied = (v: { listingId: string; txHash: string } | null) => {
+  try { if (v) sessionStorage.setItem(UNAPPLIED_BOOST_KEY, JSON.stringify(v)); else sessionStorage.removeItem(UNAPPLIED_BOOST_KEY); } catch { /* storage unavailable */ }
+};
 
 const MyListings = () => {
-  const { address, isConnected } = useAppKitAccount();
+  const { address, isConnected, isEvm, status, listings, error: listError, load, setListings } = useOwnerListings();
   const sendUsdc = useUsdcTransfer();
   const { open } = useAppKit();
-  const [listings, setListings] = useState<ListingItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [boosting, setBoosting] = useState<string | null>(null);
-  // A boost payment that confirmed on-chain but was not applied yet (retry without paying again).
-  const [unappliedBoost, setUnappliedBoost] = useState<{ listingId: string; txHash: string } | null>(null);
-
-  useEffect(() => {
-    if (!isConnected || !address) {
-      setLoading(false);
-      return;
-    }
-
-    (async () => {
-      const { data } = await supabase
-        .rpc("get_my_listings", { _wallet_address: address.toLowerCase() });
-      if (data) {
-        const items = data as ListingItem[];
-        const ids = items.map((l) => l.id);
-        if (ids.length) {
-          const { data: extra } = await supabase
-            .from("partners_public" as any)
-            .select("id, boosted_until")
-            .in("id", ids);
-          const boostMap = new Map((extra as any[] ?? []).map((r) => [r.id, r.boosted_until]));
-          setListings(items.map((l) => ({ ...l, boosted_until: boostMap.get(l.id) ?? null })));
-        } else {
-          setListings(items);
-        }
-      }
-      setLoading(false);
-    })();
-  }, [isConnected, address]);
+  // A boost payment that was sent on-chain but not applied yet. Kept for this browser tab, so a
+  // refresh cannot lose it, and reused instead of charging again.
+  const [unappliedBoost, setUnappliedBoostState] = useState<{ listingId: string; txHash: string } | null>(() => readUnapplied());
+  const setUnappliedBoost = (v: { listingId: string; txHash: string } | null) => { writeUnapplied(v); setUnappliedBoostState(v); };
+  const loading = status === "loading" || status === "signing";
 
   const applyBoost = async (listing: ListingItem, txHash: string) => {
     const res = await fetch("/api/boost-listing", {
@@ -88,12 +63,26 @@ const MyListings = () => {
       return;
     }
     setBoosting(listing.id);
-    // Reuse a payment that already confirmed for this listing instead of charging again.
+    // Reuse a payment that was already sent for this listing instead of charging again.
     let txHash = unappliedBoost?.listingId === listing.id ? unappliedBoost.txHash : null;
     try {
       if (!txHash) {
-        txHash = await sendUsdc({ account: address, chainId: 5042, amountUsdc: String(FEE_BOOST_USDC) });
-        setUnappliedBoost({ listingId: listing.id, txHash });
+        // Never charge 25 USDC for a slot that is not there: the server would refuse the boost after the payment.
+        if (!(await hasFreeFeaturedSlot(listing.id))) {
+          toast({
+            title: "No featured slot free right now",
+            description: `All ${MAX_FEATURED_SLOTS} carousel slots are taken. You were not charged. Try again later.`,
+            variant: "destructive",
+          });
+          return;
+        }
+        txHash = await sendUsdc({
+          account: address,
+          chainId: 5042,
+          amountUsdc: String(FEE_BOOST_USDC),
+          // Store the hash the moment the wallet sends it, before waiting for confirmation.
+          onBroadcast: (hash) => setUnappliedBoost({ listingId: listing.id, txHash: hash }),
+        });
       }
       await applyBoost(listing, txHash);
     } catch (err) {
@@ -101,7 +90,7 @@ const MyListings = () => {
       const msg = err instanceof Error ? err.message : "Try again";
       toast({
         title: txHash ? "Payment sent, boost not applied yet" : "Boost failed",
-        description: txHash ? `${msg}. Tap Boost again to retry; you will not be charged twice. Tx: ${txHash}` : msg,
+        description: txHash ? `${msg}. Tap "Retry boost" to apply it; you will not be charged twice. Tx: ${txHash}` : msg,
         variant: "destructive",
       });
     } finally {
@@ -150,7 +139,27 @@ const MyListings = () => {
 
       <main className="flex-1 max-w-3xl mx-auto w-full px-6 py-10">
         <PaymentExplainer compact className="mb-6" />
-        {loading ? (
+        {status === "unsupported" ? (
+          <div className="text-center py-16 max-w-md mx-auto">
+            <p className="text-lg font-semibold text-foreground mb-2">This wallet type cannot sign in here yet</p>
+            <p className="text-muted-foreground text-sm">
+              My Listings and Boost work with Ethereum-style wallets (MetaMask, Rabby, Coinbase Wallet, Trust and similar).
+              Listings paid from Solana, Sui or Near can still be edited from their own page (the page at /edit/listing-id) with the wallet that paid.
+            </p>
+          </div>
+        ) : (status === "idle" || status === "error") && listings.length === 0 ? (
+          <div className="text-center py-16 max-w-md mx-auto space-y-4">
+            <p className="text-lg font-semibold text-foreground">Show my listings</p>
+            <p className="text-muted-foreground text-sm">
+              Sign a short message to prove this wallet is yours. It sends no funds and approves nothing.
+            </p>
+            {listError && <p role="alert" className="text-sm text-destructive">{listError}</p>}
+            <Button onClick={() => void load({ interactive: true })}
+              className="bg-gradient-to-r from-primary to-[hsl(275,80%,55%)] text-primary-foreground font-semibold px-8 py-3 rounded-xl">
+              <Wallet className="h-5 w-5 mr-2" /> Sign to show my listings
+            </Button>
+          </div>
+        ) : loading ? (
           <div className="space-y-4">
             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-24 w-full rounded-2xl" />)}
           </div>

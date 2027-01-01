@@ -30,9 +30,11 @@ export async function handle(req: Request): Promise<Response> {
     });
   }
   try {
-    const body = await req.json();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the body is validated field by field below
+    let body: Record<string, any> | null = null;
+    try { body = await req.json(); } catch { return j({ error: "Request body must be valid JSON" }, 400); }
     const { agent_name, wallet_address, description, logo_url, payment_tx, website, capabilities, networks } = body ?? {};
-    const chain = normalizeChainKey(body?.chain ?? "base");
+    const chain = normalizeChainKey(body?.["chain"] ?? "base");
 
     const name = cleanText(agent_name, 101);
     const desc = cleanText(description, 301);
@@ -67,7 +69,10 @@ export async function handle(req: Request): Promise<Response> {
     if (!v.ok) return j({ error: `Payment verification failed: ${v.error}` }, 402);
 
     // Consume the transaction exactly once across every paid feature.
-    const claim = await claimPayment(supabase, chain, payment_tx, "submit-ai-agent");
+    const claim = await claimPayment(supabase, chain, payment_tx, "submit-ai-agent", {
+      amountUsdc: Number(FEE_BASE_UNITS) / 1_000_000,
+      payer: String(v.payer),
+    });
     if (!claim.ok) {
       return claim.reason === "used"
         ? j({ error: "Transaction hash already used" }, 409)

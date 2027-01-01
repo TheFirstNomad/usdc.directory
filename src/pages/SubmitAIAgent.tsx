@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import IndependenceNotice from "@/components/IndependenceNotice";
 import { Bot, Upload, CheckCircle2, Copy, ExternalLink, Globe2, Zap } from "lucide-react";
 import Header from "@/components/Header";
@@ -45,6 +45,11 @@ const SubmitAIAgent = () => {
   const walletChainId = useChainId();
   const { switchChainAsync } = useSwitchChain();
 
+  // The connected wallet is the paying wallet, so it is filled in (and can still be changed for the paste-a-hash path).
+  useEffect(() => {
+    if (address && !walletAddress) setWalletAddress(address);
+  }, [address, walletAddress]);
+
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -78,15 +83,20 @@ const SubmitAIAgent = () => {
     }
   };
 
-  const validateFields = () => {
+  const validateFields = (needsWalletField = false) => {
     if (!agentName.trim()) { toast.error("Agent name is required"); return false; }
-    if (!walletAddress.trim()) { toast.error("Agent wallet address is required"); return false; }
+    if (needsWalletField && !walletAddress.trim()) { toast.error("Agent wallet address is required"); return false; }
     if (!description.trim()) { toast.error("Description is required"); return false; }
     return true;
   };
 
-  const submitToBackend = async (chain: string, txHash: string, payerWallet: string) => {
-    const logoUrl = await uploadLogo(payerWallet);
+  const submitToBackend = async (chain: string, txHash: string, payerWallet: string, uploadedLogoUrl?: string | null) => {
+    let logoUrl = uploadedLogoUrl ?? null;
+    if (uploadedLogoUrl === undefined) {
+      // Paste-a-hash path: the payment already happened, so a failed upload must not block the listing.
+      logoUrl = await uploadLogo(payerWallet);
+      if (logoFile && !logoUrl) toast.warning("Your logo could not be uploaded, so the listing was published without it.");
+    }
     const res = await fetch("/api/submit-ai-agent", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -124,6 +134,9 @@ const SubmitAIAgent = () => {
     setPaying(true);
     let hash: `0x${string}` | null = null;
     try {
+      // Upload the logo before any money moves: a failed upload must never happen after the payment.
+      const logoUrl = await uploadLogo(address);
+      if (logoFile && !logoUrl) { toast.error("The logo could not be uploaded. Try another image or remove it, then pay."); return; }
       if (walletChainId !== BASE_CHAIN_ID) await switchChainAsync({ chainId: BASE_CHAIN_ID });
       const debug = buildBaseUsdcTransferCalldata(String(FEE_AGENT_USDC));
       hash = await sendTransactionAsync({
@@ -131,8 +144,11 @@ const SubmitAIAgent = () => {
         account: address as `0x${string}`,
         chainId: BASE_CHAIN_ID, value: 0n,
       } as Parameters<typeof sendTransactionAsync>[0]);
-      if (basePublicClient) await basePublicClient.waitForTransactionReceipt({ hash });
-      await submitToBackend("base", hash, address);
+      if (basePublicClient) {
+        try { await basePublicClient.waitForTransactionReceipt({ hash }); }
+        catch (e) { console.warn("Could not confirm the Base payment yet; the server will verify it.", e); }
+      }
+      await submitToBackend("base", hash, address, logoUrl);
       setSuccess({ txHash: hash, chain: "base" });
       toast.success("AI Agent listed on Base!");
     } catch (err: unknown) {
@@ -147,8 +163,16 @@ const SubmitAIAgent = () => {
     setPayingArc(true);
     let hash: `0x${string}` | null = null;
     try {
-      hash = await sendUsdc({ account: address, chainId: ARC_CHAIN_ID, amountUsdc: String(FEE_AGENT_USDC) });
-      await submitToBackend("arc", hash, address);
+      const logoUrl = await uploadLogo(address);
+      if (logoFile && !logoUrl) { toast.error("The logo could not be uploaded. Try another image or remove it, then pay."); return; }
+      hash = await sendUsdc({
+        account: address,
+        chainId: ARC_CHAIN_ID,
+        amountUsdc: String(FEE_AGENT_USDC),
+        // Remember the hash the moment the wallet sends it, so a slow confirmation never hides the payment.
+        onBroadcast: (h) => { hash = h; },
+      });
+      await submitToBackend("arc", hash, address, logoUrl);
       setSuccess({ txHash: hash, chain: "arc" });
       toast.success("AI Agent listed on Arc!");
     } catch (err: unknown) {
@@ -158,7 +182,7 @@ const SubmitAIAgent = () => {
   };
 
   const handleExternalSubmit = async () => {
-    if (!validateFields()) return;
+    if (!validateFields(true)) return;
     if (!externalTx.trim()) { toast.error("Paste your tx hash"); return; }
     setSubmittingExternal(true);
     try {

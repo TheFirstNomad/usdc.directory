@@ -3,7 +3,7 @@ import { Loader2, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import {
-  clearPendingPayment, loadPendingPayment, persistListing, type PendingPayment,
+  clearPendingPayment, loadPendingPayment, persistListing, SaveError, type PendingPayment,
 } from "@/lib/listingApi";
 
 interface Props {
@@ -40,7 +40,11 @@ const PendingPaymentBanner = ({ type, onSaved, partnerId }: Props) => {
       toast({ title: "Listing saved!", description: "No second payment was needed." });
       onSaved(pending.txHash);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not save the listing");
+      if (err instanceof SaveError && err.isValidation) {
+        setError(`${err.message}. The details saved with this payment were refused. Fill in the form again with the corrected detail; on the payment step you can save with this payment and pay nothing more.`);
+      } else {
+        setError(err instanceof Error ? err.message : "Could not save the listing");
+      }
     } finally {
       setBusy(false);
     }

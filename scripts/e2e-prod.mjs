@@ -262,6 +262,71 @@ try {
     record("payment: plain transfer(treasury, 3 USDC), no approval", data.startsWith("0xa9059cbb") && data.includes(TREASURY.slice(2).toLowerCase()) && data.endsWith((3_000_000).toString(16).padStart(64, "0")), data.slice(0, 10));
     record("payment: no approve/permit calls", !calls.some((c) => /approve|permit|signTypedData/i.test(JSON.stringify(c))));
     record("payment: save request reached the backend (CSP allows connect)", seen.save?.tx_hash === FAKE_TX, JSON.stringify(seen.save ?? {}).slice(0, 120));
+    // The mocked backend answers 400: the page must keep the payment, say why, and offer to save with it (no second charge).
+    const afterText = await page.evaluate(() => document.body.innerText);
+    record("refused listing details: payment kept and the page offers 'Save with my existing payment'", /Save with my existing payment/.test(afterText) && /payment is safe/i.test(afterText));
+    record("refused listing details: no second pay button is shown", (await page.getByRole("button", { name: /Pay 3 USDC on/ }).count()) === 0);
+    allCsp.push(...(await cspViolations(page)));
+    await ctx.close();
+  }
+
+  // 3b. My Listings: sign-in by signature, list from the server, boost with the hash kept across a refresh.
+  {
+    const seen = { rpc: [] };
+    const ctx = await newContext(browser, USER, seen);
+    const mine = { id: "d281d350-9057-4f4e-b992-0373d9c2d3f3", name: "E2E Listing", description: "Mock listing", logo_url: null, logo_emoji: null, categories: ["Payments"], boosted_until: null, featured: false };
+    let listReq = null;
+    let boostCalls = 0;
+    let serveListings = [mine];
+    await ctx.route("**/api/my-listings", async (route) => {
+      listReq = JSON.parse(route.request().postData() || "{}");
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ listings: serveListings }) });
+    });
+    await ctx.route("**/api/boost-listing", async (route) => {
+      boostCalls++;
+      await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "mock: all featured slots taken. Your payment was not used." }) });
+    });
+    const page = await ctx.newPage();
+    page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(m.text()); });
+    await page.goto(BASE + "/my-listings", { waitUntil: "load", timeout: 60000 });
+    await connectViaModal(page);
+    await page.waitForTimeout(3000);
+    record("my listings: asks to sign instead of silently showing nothing", (await page.getByRole("button", { name: /Sign to show my listings/ }).count()) > 0);
+    await page.getByRole("button", { name: /Sign to show my listings/ }).click({ timeout: 20000 });
+    await page.waitForTimeout(4000);
+    const calls = await page.evaluate(() => window.__walletCalls);
+    const sign = calls.find((c) => c.method === "personal_sign");
+    const raw = sign ? String(sign.params?.[0] ?? "") : "";
+    const readable = /^0x/.test(raw) ? Buffer.from(raw.slice(2), "hex").toString("utf8") : raw;
+    record("my listings: wallet asked to sign a plain message that moves no funds", /show my listings/.test(readable) && /does not send funds or approve anything/.test(readable), readable.slice(0, 60).replace(/\n/g, " "));
+    record("my listings: signed request reached the server", listReq?.address?.toLowerCase() === USER && /show my listings/.test(listReq?.message ?? "") && /^0x/.test(listReq?.signature ?? ""));
+    record("my listings: the wallet's listing is shown with Boost and Edit", (await page.getByText("E2E Listing").count()) > 0 && (await page.getByRole("button", { name: /Boost.*25 USDC/ }).count()) > 0);
+    record("my listings: no database function errors in the console", !consoleErrors.some((e) => /get_my_listings|permission denied for function/.test(e)));
+    await page.getByRole("button", { name: /Boost.*25 USDC/ }).first().click({ timeout: 20000 });
+    await page.waitForTimeout(7000);
+    const calls2 = await page.evaluate(() => window.__walletCalls);
+    const boostTx = calls2.find((c) => c.method === "eth_sendTransaction");
+    const bd = (boostTx?.params?.[0]?.data ?? "").toLowerCase();
+    record("boost: plain transfer(treasury, 25 USDC) on Arc, no approval", bd.startsWith("0xa9059cbb") && bd.endsWith((25_000_000).toString(16).padStart(64, "0")) && !calls2.some((c) => /approve|permit|signTypedData/i.test(JSON.stringify(c))), bd.slice(0, 20));
+    record("boost: server was asked to apply it", boostCalls >= 1);
+    const stored = await page.evaluate(() => sessionStorage.getItem("usdcdir:unapplied-boost"));
+    record("boost: a payment the server did not apply is remembered (no second charge)", !!stored && stored.includes(FAKE_TX), stored ?? "");
+    await page.reload({ waitUntil: "load" });
+    await page.waitForTimeout(4000);
+    record("boost: after a refresh the page offers 'Retry boost' instead of charging again", (await page.getByText(/Retry boost/).count()) > 0);
+    // Edit page: ownership is proven before any payment is asked for.
+    await page.goto(BASE + "/edit/" + mine.id, { waitUntil: "load", timeout: 60000 });
+    await page.waitForTimeout(5000);
+    record("edit: the owner sees the 1 USDC payment step (ownership checked by signature, not the closed database function)", (await page.getByRole("button", { name: /Pay 1 USDC on/ }).count()) > 0);
+    serveListings = [];
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto(BASE + "/edit/" + mine.id, { waitUntil: "load", timeout: 60000 });
+    await page.waitForTimeout(4000);
+    const signBtn = page.getByRole("button", { name: /Sign to confirm ownership/ });
+    record("edit: before paying, a visitor is asked to prove ownership", (await signBtn.count()) > 0 && (await page.getByRole("button", { name: /Pay 1 USDC on/ }).count()) === 0);
+    await signBtn.click({ timeout: 20000 });
+    await page.waitForTimeout(4000);
+    record("edit: a wallet that does not own the listing is stopped before paying", /Unauthorized/.test(await page.evaluate(() => document.body.innerText)));
     allCsp.push(...(await cspViolations(page)));
     await ctx.close();
   }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "@/lib/router-compat";
 import SEO from "@/components/SEO";
 import Header from "@/components/Header";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { safeHttpUrl } from "@/lib/safeUrl";
 import { validateListingFields, LISTING_LIMITS } from "@/lib/listingLimits";
+import { hasFreeFeaturedSlot, MAX_FEATURED_SLOTS } from "@/lib/featuredSlots";
 import { CATEGORIES, CATEGORY_EMOJIS, REGIONS, REGION_FLAGS } from "@/lib/partners";
 import { CheckCircle2, ArrowRight, ArrowLeft, Upload, Eye } from "lucide-react";
 import { useAppKitAccount } from "@reown/appkit/react";
@@ -33,6 +34,14 @@ const Submit = () => {
   const [submitted, setSubmitted] = useState(searchParams.get("success") === "true");
   const [orderId, setOrderId] = useState(searchParams.get("order") || "");
   const [tier, setTier] = useState<"standard" | "featured">("standard");
+  // false when all carousel slots are taken: the Featured plan is then not offered (nobody is charged for it).
+  const [featuredAvailable, setFeaturedAvailable] = useState(true);
+  useEffect(() => {
+    hasFreeFeaturedSlot().then((free) => {
+      setFeaturedAvailable(free);
+      if (!free) setTier("standard");
+    });
+  }, []);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [form, setForm] = useState({
@@ -375,8 +384,9 @@ const Submit = () => {
                 <button
                   type="button"
                   aria-pressed={tier === "featured"}
+                  disabled={!featuredAvailable}
                   onClick={() => setTier("featured")}
-                  className={`rounded-2xl border-2 p-5 text-left transition-all relative ${tier === "featured" ? "border-yellow-500 bg-yellow-500/5" : "border-border bg-card hover:border-yellow-500/40"}`}
+                  className={`rounded-2xl border-2 p-5 text-left transition-all relative ${!featuredAvailable ? "opacity-60 cursor-not-allowed " : ""}${tier === "featured" ? "border-yellow-500 bg-yellow-500/5" : "border-border bg-card hover:border-yellow-500/40"}`}
                 >
                   <div className="absolute -top-2.5 left-4">
                     <span className="bg-yellow-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Most Visible</span>
@@ -389,8 +399,9 @@ const Submit = () => {
                     <li>⭐ Everything in Standard</li>
                     <li>⭐ Homepage carousel placement</li>
                     <li>⭐ Featured badge on your card</li>
-                    <li>⭐ 30 days guaranteed visibility</li>
+                    <li>⭐ 30 days in the carousel (limited to {MAX_FEATURED_SLOTS} at a time)</li>
                   </ul>
+                  {!featuredAvailable && <p className="mt-3 text-xs font-semibold text-amber-600 dark:text-amber-400">All {MAX_FEATURED_SLOTS} featured slots are taken right now. Choose Standard, or come back later.</p>}
                   {tier === "featured" && <p className="mt-3 text-xs font-semibold text-yellow-600 dark:text-yellow-400">Selected</p>}
                 </button>
               </div>

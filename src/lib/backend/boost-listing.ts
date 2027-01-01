@@ -6,11 +6,11 @@ import { adminClient } from "./supabase-admin";
 // consumed exactly once across ALL paid features, and only then is the boost
 // applied. Paying sets featured=true automatically, no admin action needed.
 import { verifyUsdcPayment, claimPayment, releasePayment, normalizeChainKey } from "./payment-verify";
+import { MAX_FEATURED_SLOTS } from "../featuredLimits";
 
 const corsHeaders: Record<string, string> = {};
 
 const BOOST_FEE_UNITS = 25_000_000n; // 25 USDC (6-decimal base units)
-const MAX_FEATURED_SLOTS = 8;
 const BOOST_DAYS = 30;
 /** Payment states of listings that are visible in the directory. */
 const PUBLISHED_STATUSES = ["confirmed", "finished", "sending"];
@@ -27,7 +27,10 @@ export async function handle(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
-    const { partner_id, wallet_address, payment_tx, chain } = await req.json();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the body is validated field by field below
+    let parsed: Record<string, any>;
+    try { parsed = await req.json(); } catch { return json({ error: "Request body must be valid JSON" }, 400); }
+    const { partner_id, wallet_address, payment_tx, chain } = parsed ?? {};
     if (!partner_id || !wallet_address || !payment_tx) {
       return json({ error: "partner_id, wallet_address, payment_tx required" }, 400);
     }
@@ -88,7 +91,10 @@ export async function handle(req: Request): Promise<Response> {
     }
 
     // Consume the transaction exactly once across every paid feature.
-    const claim = await claimPayment(supabase, chainKey, payment_tx, "boost-listing");
+    const claim = await claimPayment(supabase, chainKey, payment_tx, "boost-listing", {
+      amountUsdc: Number(BOOST_FEE_UNITS) / 1_000_000,
+      payer: verifiedPayer,
+    });
     if (!claim.ok) {
       return claim.reason === "used"
         ? json({ error: "This transaction was already used for a paid action" }, 409)

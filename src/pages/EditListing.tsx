@@ -12,18 +12,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { validateListingFields, LISTING_LIMITS } from "@/lib/listingLimits";
+import { MAX_LISTING_CATEGORIES } from "@/lib/categories";
+import { useOwnerListings } from "@/hooks/useOwnerListings";
 import { CATEGORIES, CATEGORY_EMOJIS, REGIONS, REGION_FLAGS } from "@/lib/partners";
 import type { Partner } from "@/lib/partners";
 import { CheckCircle2, ArrowLeft, Pencil, Wallet } from "lucide-react";
 
-import { useAppKitAccount } from "@reown/appkit/react";
-import { useAppKit } from "@reown/appkit/react";
 
 const EditListing = () => {
   const { id } = useParams<{ id: string }>();
   const { toast } = useToast();
-  const { address, isConnected } = useAppKitAccount();
-  const { open } = useAppKit();
+  const owner = useOwnerListings();
   const [partner, setPartner] = useState<Partner | null>(null);
   const [loading, setLoading] = useState(true);
   const [showPayment, setShowPayment] = useState(false);
@@ -37,7 +36,6 @@ const EditListing = () => {
     region: "Global",
   });
 
-  const [notOwner, setNotOwner] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -61,18 +59,12 @@ const EditListing = () => {
       });
   }, [id]);
 
-  // Verify ownership when wallet connects
-  useEffect(() => {
-    if (!id || !isConnected || !address) {
-      setNotOwner(false);
-      return;
-    }
-    supabase
-      .rpc("is_listing_owner", { _listing_id: id, _wallet_address: address.toLowerCase() })
-      .then(({ data }) => {
-        setNotOwner(data === false);
-      });
-  }, [id, isConnected, address]);
+  // Ownership is proven with a free signature before any payment is asked for, so a wrong wallet can
+  // never pay for an edit the server would refuse. Wallets that cannot sign here (Solana, Sui, Near)
+  // skip the check: the server still only accepts the wallet that created the listing.
+  const ownsThis = owner.status === "ready" ? owner.listings.some((l) => l.id === id) : null;
+  const notOwner = owner.isConnected && owner.status === "ready" && ownsThis === false;
+  const needsVerification = owner.isConnected && owner.isEvm && owner.status !== "ready";
 
   const toggleCategory = (cat: string) =>
     setForm((f) => ({
@@ -83,7 +75,7 @@ const EditListing = () => {
     }));
 
   const validate = (): boolean => {
-    const err = validateListingFields(form, { requireName: false, requireWebsite: true });
+    const err = validateListingFields(form, { requireName: false, requireWebsite: true, maxCategories: MAX_LISTING_CATEGORIES });
     if (err) {
       toast({ title: err, variant: "destructive" });
       return false;
@@ -163,7 +155,7 @@ const EditListing = () => {
             </div>
             <h1 className="text-2xl font-bold text-foreground mb-3">✅ Update Submitted!</h1>
             <p className="text-muted-foreground mb-4">
-              Your update for <span className="font-semibold text-foreground">{partner.name}</span> will be applied once payment is confirmed (1-5 minutes).
+              Your update for <span className="font-semibold text-foreground">{partner.name}</span> is live now.
             </p>
             {orderId && <p className="text-xs text-muted-foreground font-mono break-all mb-6">Order: {orderId}</p>}
             <Link to={`/merchant/${id}`} className="text-primary text-sm font-medium hover:underline">← Back to Listing</Link>
@@ -216,6 +208,11 @@ const EditListing = () => {
               ))}
             </div>
           </div>
+          {form.categories.some((c) => !CATEGORIES.includes(c)) && (
+            <p className="text-xs text-muted-foreground -mt-2">
+              Also on your listing (kept as they are): {form.categories.filter((c) => !CATEGORIES.includes(c)).join(", ")}
+            </p>
+          )}
           <div>
             <label className="block text-sm font-medium text-foreground mb-2">Region *</label>
             <div className="flex flex-wrap gap-2">
@@ -229,11 +226,25 @@ const EditListing = () => {
         </div>
 
         <div className="mt-10 bg-primary/5 border border-primary/20 rounded-xl p-6">
-          <ArcPaymentPanel
-            type="update"
-            submissionData={submissionData}
-            onSuccess={handlePaymentSuccess}
-          />
+          {needsVerification ? (
+            <div className="space-y-3 text-center">
+              <h3 className="text-lg font-bold text-foreground">Confirm this is your listing</h3>
+              <p className="text-sm text-muted-foreground">
+                Sign a short message so we can check this wallet owns the listing before you pay. It sends no funds and approves nothing.
+              </p>
+              {owner.error && <p role="alert" className="text-sm text-destructive">{owner.error}</p>}
+              <Button onClick={() => void owner.load({ interactive: true })} disabled={owner.status === "signing" || owner.status === "loading"}
+                className="w-full bg-primary text-primary-foreground rounded-lg">
+                {owner.status === "signing" ? "Waiting for your signature…" : owner.status === "loading" ? "Checking…" : "Sign to confirm ownership"}
+              </Button>
+            </div>
+          ) : (
+            <ArcPaymentPanel
+              type="update"
+              submissionData={submissionData}
+              onSuccess={handlePaymentSuccess}
+            />
+          )}
         </div>
       </main>
 

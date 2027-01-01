@@ -72,3 +72,18 @@ export function clientIp(headers: Headers): string {
   }
   return "unknown";
 }
+
+/**
+ * One stored form per wallet. EVM, Sui and Near addresses are case-insensitive, so they are
+ * lowercased; Solana (base58) addresses are case-sensitive and are kept exactly as paid.
+ * Comparisons between wallets stay case-insensitive so existing rows keep matching.
+ */
+export function canonicalWallet(addr: string): string {
+  const a = String(addr ?? "").trim();
+  if (/^0x[0-9a-fA-F]{40,64}$/.test(a)) return a.toLowerCase();
+  if (/^([a-z0-9_-]+\.)*[a-z0-9_-]+\.near$/i.test(a) || /^[0-9a-fA-F]{64}$/.test(a)) return a.toLowerCase();
+  return a;
+}
+
+export const sameWallet = (a: unknown, b: unknown): boolean =>
+  String(a ?? "").trim().toLowerCase() !== "" && String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();

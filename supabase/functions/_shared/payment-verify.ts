@@ -239,13 +239,34 @@ export type ClaimResult =
  * guarantees that only one caller, across all features and concurrent
  * requests, ever receives { ok: true } for a given transaction.
  */
-export async function claimPayment(sb: Sb, chain: string, txHash: string, feature: string): Promise<ClaimResult> {
+export async function claimPayment(
+  sb: Sb,
+  chain: string,
+  txHash: string,
+  feature: string,
+  extra: { amountUsdc?: number; payer?: string } = {},
+): Promise<ClaimResult> {
   const key = paymentKey(normalizeChainKey(chain), txHash);
   const { error } = await sb.from("used_payments").insert({ ...key, feature });
-  if (!error) return { ok: true };
-  if (error.code === "23505") return { ok: false, reason: "used" };
-  console.error("claimPayment failed:", error.message);
-  return { ok: false, reason: "error", message: error.message };
+  if (error) {
+    if (error.code === "23505") return { ok: false, reason: "used" };
+    console.error("claimPayment failed:", error.message);
+    return { ok: false, reason: "error", message: error.message };
+  }
+  // Amount and payer feed the admin revenue view. Best effort and separate from the claim, so a
+  // database that does not have these columns yet can never block a paid action.
+  if (extra.amountUsdc !== undefined || extra.payer !== undefined) {
+    const { error: metaErr } = await sb
+      .from("used_payments")
+      .update({
+        ...(extra.amountUsdc !== undefined ? { amount_usdc: extra.amountUsdc } : {}),
+        ...(extra.payer !== undefined ? { payer: extra.payer } : {}),
+      })
+      .eq("chain", key.chain)
+      .eq("tx_hash", key.tx_hash);
+    if (metaErr) console.warn("claimPayment: could not record amount/payer:", metaErr.message);
+  }
+  return { ok: true };
 }
 
 /** Gives a transaction back when the paid action could not be delivered. */

@@ -1,6 +1,7 @@
 // Moved from the former backend function "admin-payments" (same checks, same responses).
 import { adminClient } from "./supabase-admin";
 import { verifyAdmin, ADMIN_CORS_HEADERS } from "./admin-auth";
+import { computeRevenue, type LedgerRow, type PaidSubmission } from "../adminRevenue";
 
 const corsHeaders: Record<string, string> = {};
 
@@ -78,29 +79,33 @@ export async function handle(req: Request): Promise<Response> {
       });
     }
 
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-
     const paidStatuses = ["confirmed", "finished", "sending"];
     const pendingStatuses = ["awaiting_payment", "confirming"];
-
-    const paid = submissions?.filter((s: any) => paidStatuses.includes(s.payment_status)) || [];
     const pending = submissions?.filter((s: any) => pendingStatuses.includes(s.payment_status)) || [];
 
-    // Use actual payment_amount if stored; fall back to 3 USDC (current standard fee)
-    const toUsdc = (s: any) => Number(s.payment_amount ?? 3);
+    // Totals cover all time (the table below shows the last 60 days). Small columns only.
+    const { data: allPaid, error: allPaidErr } = await supabase
+      .from("submissions")
+      .select("created_at, payment_amount")
+      .in("payment_status", paidStatuses)
+      .limit(20000);
+    if (allPaidErr) console.error("Revenue query (submissions) failed:", allPaidErr.message);
 
+    // Agent listings, boosts and paid API calls live only in the payment ledger. If its amount
+    // column is not there yet the query fails and those rows are simply not counted.
+    const { data: ledger, error: ledgerErr } = await supabase
+      .from("used_payments")
+      .select("created_at, feature, amount_usdc")
+      .not("amount_usdc", "is", null)
+      .limit(50000);
+    if (ledgerErr) console.warn("Revenue query (ledger) skipped:", ledgerErr.message);
+
+    const revenue = computeRevenue((allPaid ?? []) as PaidSubmission[], (ledger ?? []) as LedgerRow[]);
     const summary = {
-      revenueToday: paid
-        .filter((s: any) => s.created_at >= todayStart)
-        .reduce((acc: number, s: any) => acc + toUsdc(s), 0),
-      revenueMonth: paid
-        .filter((s: any) => s.created_at >= monthStart)
-        .reduce((acc: number, s: any) => acc + toUsdc(s), 0),
-      totalRevenue: paid.reduce((acc: number, s: any) => acc + toUsdc(s), 0),
-      totalPaid: paid.length,
+      ...revenue,
       pendingCount: pending.length,
+      ledgerAvailable: !ledgerErr,
+      timezone: "UTC",
     };
 
     return new Response(

@@ -71,6 +71,9 @@ interface Summary {
   totalRevenue: number;
   totalPaid: number;
   pendingCount: number;
+  breakdown?: { listings: number; agents: number; boosts: number; api: number };
+  ledgerAvailable?: boolean;
+  timezone?: string;
 }
 
 const statusColors: Record<string, string> = {
@@ -270,6 +273,13 @@ const AdminPayments = () => {
             loading={loading}
           />
         </div>
+
+        {summary?.breakdown && (
+          <p className="text-xs text-muted-foreground" data-testid="revenue-breakdown">
+            All-time revenue ${summary.totalRevenue}: business listings ${summary.breakdown.listings}, agent listings ${summary.breakdown.agents}, boosts ${summary.breakdown.boosts}, paid API ${summary.breakdown.api}. Days and months are cut at {summary.timezone ?? "UTC"} midnight.
+            {summary.ledgerAvailable === false && " Agent, boost and API revenue is unavailable until the latest database update is applied."}
+          </p>
+        )}
 
         <div className="flex flex-col sm:flex-row gap-3">
           <Input

@@ -7,7 +7,7 @@
  *   2. Non-EVM / other chains — paste tx hash (Solana, Sui, Near, etc.)
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import IndependenceNotice from "@/components/IndependenceNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +29,10 @@ import { encodeFunctionData, parseAbi, parseUnits } from "viem";
 import { getListingFeeUsdc } from "@/lib/listingFees";
 import { EVM_USDC, CHAIN_ID_TO_KEY, SUPPORTED_CHAIN_IDS, getChainName } from "@/lib/evmUsdc";
 import PaymentExplainer from "@/components/PaymentExplainer";
-import { persistListing, savePendingPayment, clearPendingPayment } from "@/lib/listingApi";
+import {
+  persistListing, persistWithConfirmationRetry, savePendingPayment, clearPendingPayment, loadPendingPayment,
+  SaveError, type PendingPayment,
+} from "@/lib/listingApi";
 import {
   PAYMENT_CHAINS, EVM_TREASURY, getChain,
 } from "@/lib/multichainPayments";
@@ -77,6 +80,12 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
   const [saveFailedHash, setSaveFailedHash] = useState<string | null>(null);
   const [saveFailedChain, setSaveFailedChain] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  // The server refused the listing details after a confirmed payment: the payment is safe and reusable.
+  const [validationFailed, setValidationFailed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  // A confirmed payment from earlier (refresh, or the form was corrected after a rejection).
+  const [pendingExisting, setPendingExisting] = useState<PendingPayment | null>(null);
+  const [usingExisting, setUsingExisting] = useState(false);
 
   // External "paste tx hash" path
   const [showExternal, setShowExternal] = useState(false);
@@ -90,8 +99,22 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
   const summaryRecipient = isSolana ? solanaTreasury : EVM_TREASURY;
   const fee = String(getListingFeeUsdc(type, (submissionData as { tier?: unknown }).tier));
 
-  // ── Generic EVM pay path — works for all 9 chains ──
-  const payOnEvmChain = async (): Promise<string> => {
+  const partnerIdForPending = String((submissionData as { partner_id?: unknown }).partner_id ?? "");
+
+  // Find a confirmed-but-unsaved payment of this wallet, so it is reused instead of charging again.
+  useEffect(() => {
+    if (!address) { setPendingExisting(null); return; }
+    const p = loadPendingPayment();
+    const mine =
+      !!p && p.type === type && p.wallet.toLowerCase() === address.toLowerCase() &&
+      (type !== "update" || String(p.submissionData["partner_id"] ?? "") === partnerIdForPending);
+    setPendingExisting(mine ? p : null);
+  }, [address, type, partnerIdForPending]);
+
+  // ── Generic EVM pay path: works for every supported EVM chain ──
+  // `onBroadcast` stores the hash the moment the wallet has sent it, so a slow or failing
+  // confirmation wait can never hide a payment that may already have moved money.
+  const payOnEvmChain = async (onBroadcast: (hash: string) => void): Promise<string> => {
     if (!address) throw new Error("Wallet not connected");
     if (!usdcConfig) throw new Error(`USDC not configured for chain ${walletChainId}`);
 
@@ -108,12 +131,24 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
       chainId: walletChainId,
       value: 0n,
     } as Parameters<typeof sendTransactionAsync>[0]);
-    if (publicClient) await publicClient.waitForTransactionReceipt({ hash });
+    onBroadcast(hash);
+    try {
+      if (publicClient) {
+        const receipt = await publicClient.waitForTransactionReceipt({ hash });
+        if (receipt.status === "reverted") throw new Error("__reverted__");
+      }
+    } catch (e) {
+      if ((e as Error).message === "__reverted__") {
+        clearPendingPayment();
+        throw new Error("The payment transaction failed on-chain, so no USDC was sent. You can try again.");
+      }
+      console.warn("Could not confirm the payment yet; the server will verify it.", e);
+    }
     return hash;
   };
 
-  // ── Solana pay path — 1-click SPL USDC transfer via Phantom/Solflare/Backpack ──
-  const payOnSolana = async (): Promise<string> => {
+  // ── Solana pay path: 1-click SPL USDC transfer via Phantom/Solflare/Backpack ──
+  const payOnSolana = async (onBroadcast: (hash: string) => void): Promise<string> => {
     if (!address || !solanaProvider || !solanaConnection) throw new Error("Solana wallet not connected");
     const solCfg = getChain("solana");
     if (!solCfg?.treasury) throw new Error("Solana treasury not configured");
@@ -129,60 +164,104 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
       createTransferCheckedInstruction(fromAta, mint, toAta, payer, units, 6),
     );
     const sig = await solanaProvider.sendTransaction(tx, solanaConnection);
-    await solanaConnection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+    onBroadcast(sig);
+    try {
+      await solanaConnection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, "confirmed");
+    } catch (e) {
+      console.warn("Could not confirm the Solana payment yet; the server will verify it.", e);
+    }
     return sig;
   };
 
+  const shortHash = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
+
+  // Payment is confirmed but the listing was not saved. A 400 means the details were refused, which a plain retry cannot fix.
+  const handleSaveFailure = (hash: string, chain: string, saveErr: unknown) => {
+    const message = saveErr instanceof Error ? saveErr.message : String(saveErr);
+    setSaveFailedHash(hash);
+    setSaveFailedChain(chain);
+    if (saveErr instanceof SaveError && saveErr.isValidation) {
+      setValidationFailed(true);
+      setError(
+        `Your payment is safe (tx ${shortHash(hash)}), but the listing details were refused: ${message}. Correct that detail, then press "Save with my existing payment". You will not be charged again.`,
+      );
+      toast({ title: "Payment safe — listing details need a fix", description: message, variant: "destructive" });
+    } else {
+      setValidationFailed(false);
+      setError(`Your payment is confirmed and safe. Saving the listing didn't go through yet: ${message}. Tap "Retry saving my listing" below — you will not be charged again.`);
+      toast({ title: "Payment safe — listing not saved yet", description: "Tap Retry saving my listing. No second payment needed.", variant: "destructive" });
+    }
+  };
+
   const handlePay = async () => {
-    setPaying(true); setError(null);
+    setPaying(true); setError(null); setValidationFailed(false);
     const payChainKey = isSolana ? "solana" : chainKey;
+    let hash: string | null = null;
+    const remember = (h: string) => {
+      hash = h;
+      savePendingPayment({ type, txHash: h, chain: payChainKey, wallet: address!, submissionData });
+    };
     try {
-      const hash = isSolana ? await payOnSolana() : await payOnEvmChain();
-      // Remember the confirmed payment so a refresh or crash can still finish saving.
-      savePendingPayment({ type, txHash: hash, chain: payChainKey, wallet: address!, submissionData });
+      const sent = isSolana ? await payOnSolana(remember) : await payOnEvmChain(remember);
+      hash = sent;
       try {
-        await persistListing(type, hash, address!, submissionData, payChainKey);
+        await persistWithConfirmationRetry(type, sent, address!, submissionData, payChainKey, { onWait: () => setConfirming(true) });
         clearPendingPayment();
       } catch (saveErr: unknown) {
-        const message = saveErr instanceof Error ? saveErr.message : String(saveErr);
-        setSaveFailedHash(hash);
-        setSaveFailedChain(payChainKey);
-        setError(`Your payment is confirmed and safe. Saving the listing didn't go through yet: ${message}. Tap "Retry saving my listing" below — you will not be charged again.`);
-        toast({
-          title: "Payment safe — listing not saved yet",
-          description: "Tap Retry saving my listing. No second payment needed.",
-          variant: "destructive",
-        });
+        handleSaveFailure(sent, payChainKey, saveErr);
         return;
       }
       setPaidChain(payChainKey);
-      setTxHash(hash);
-      toast({ title: "Payment successful!", description: `Tx: ${hash.slice(0, 12)}…` });
-      onSuccess(hash);
+      setTxHash(sent);
+      toast({ title: "Payment successful!", description: `Tx: ${sent.slice(0, 12)}…` });
+      onSuccess(sent);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : `Payment failed on ${chainName}`;
-      setError(msg);
-      toast({ title: "Payment failed", description: msg, variant: "destructive" });
-    } finally { setPaying(false); }
+      if (hash) {
+        // Broadcast but not confirmed by the wallet flow: the payment may still land. Keep it and let the user save.
+        handleSaveFailure(hash, payChainKey, err);
+      } else {
+        setError(msg);
+        toast({ title: "Payment failed", description: msg, variant: "destructive" });
+      }
+    } finally { setPaying(false); setConfirming(false); }
+  };
+
+  const saveWithExisting = async (p: { txHash: string; chain: string; wallet: string }, mode: "retry" | "existing") => {
+    if (mode === "retry") setRetrying(true); else setUsingExisting(true);
+    setError(null);
+    try {
+      await persistWithConfirmationRetry(type, p.txHash, p.wallet, submissionData, p.chain, { attempts: 3 });
+      clearPendingPayment();
+      setSaveFailedHash(null);
+      setSaveFailedChain(null);
+      setPendingExisting(null);
+      setValidationFailed(false);
+      setPaidChain(p.chain);
+      setTxHash(p.txHash);
+      toast({ title: "Listing saved!", description: "Your listing is now live. No second payment was needed." });
+      onSuccess(p.txHash);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (e instanceof SaveError && e.isValidation) {
+        setValidationFailed(true);
+        setSaveFailedHash(p.txHash);
+        setSaveFailedChain(p.chain);
+        setError(`The listing details were refused again: ${message}. Correct that detail and try again. Your payment (tx ${shortHash(p.txHash)}) is still safe.`);
+      } else {
+        setSaveFailedHash(p.txHash);
+        setSaveFailedChain(p.chain);
+        setError(`Could not save yet: ${message}. Your tx hash: ${p.txHash}. If this keeps happening, contact hello@usdc.directory.`);
+      }
+      toast({ title: "Not saved yet", description: message, variant: "destructive" });
+    } finally {
+      setRetrying(false); setUsingExisting(false);
+    }
   };
 
   const handleRetry = async () => {
     if (!saveFailedHash || !saveFailedChain || !address) return;
-    setRetrying(true); setError(null);
-    try {
-      await persistListing(type, saveFailedHash, address, submissionData, saveFailedChain);
-      clearPendingPayment();
-      setSaveFailedHash(null);
-      setSaveFailedChain(null);
-      setPaidChain(saveFailedChain);
-      setTxHash(saveFailedHash);
-      toast({ title: "Listing saved!", description: "Your listing is now live." });
-      onSuccess(saveFailedHash);
-    } catch (retryErr: unknown) {
-      const message = retryErr instanceof Error ? retryErr.message : String(retryErr);
-      setError(`Retry failed: ${message}. Your tx hash: ${saveFailedHash} — contact hello@usdc.directory.`);
-      toast({ title: "Retry failed", description: message, variant: "destructive" });
-    } finally { setRetrying(false); }
+    await saveWithExisting({ txHash: saveFailedHash, chain: saveFailedChain, wallet: address }, "retry");
   };
 
   const handleExternalSubmit = async () => {
@@ -386,15 +465,33 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
         </dl>
       )}
 
-      <Button
-        onClick={handlePay}
-        disabled={paying || !isSupported || switching}
-        className="w-full bg-gradient-to-r from-primary to-[hsl(275,80%,55%)] text-primary-foreground font-semibold py-6 rounded-xl text-base"
-      >
-        {paying
-          ? <><Loader2 className="h-5 w-5 mr-2 animate-spin" /> Processing Payment…</>
-          : <>Pay {fee} USDC on {chainName}</>}
-      </Button>
+      {pendingExisting && !saveFailedHash && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3" role="status">
+          <p className="text-sm text-foreground">
+            You already paid for this earlier (tx <span className="font-mono">{shortHash(pendingExisting.txHash)}</span>) but the listing was not saved. Use that payment, no new charge.
+          </p>
+          <Button onClick={() => saveWithExisting(pendingExisting, "existing")} disabled={usingExisting}
+            className="w-full bg-primary text-primary-foreground rounded-lg">
+            {usingExisting ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Saving…</> : "Save with my existing payment"}
+          </Button>
+          <button type="button" className="text-xs text-muted-foreground underline w-full"
+            onClick={() => { clearPendingPayment(); setPendingExisting(null); }}>
+            Ignore it and pay again instead
+          </button>
+        </div>
+      )}
+
+      {!(pendingExisting && !saveFailedHash) && !saveFailedHash && (
+        <Button
+          onClick={handlePay}
+          disabled={paying || !isSupported || switching}
+          className="w-full bg-gradient-to-r from-primary to-[hsl(275,80%,55%)] text-primary-foreground font-semibold py-6 rounded-xl text-base"
+        >
+          {paying
+            ? <><Loader2 className="h-5 w-5 mr-2 animate-spin" /> {confirming ? "Waiting for the chain to confirm…" : "Processing Payment…"}</>
+            : <>Pay {fee} USDC on {chainName}</>}
+        </Button>
+      )}
 
       <div className="pt-2">
         <button onClick={() => setShowExternal((v) => !v)}
@@ -410,7 +507,11 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
           <p role="alert" className="text-sm text-destructive text-center">{error}</p>
           {saveFailedHash && (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 space-y-3">
-              <p className="text-xs text-foreground font-medium">Your payment is confirmed and safe. Retry the save — no extra charge.</p>
+              <p className="text-xs text-foreground font-medium">
+                {validationFailed
+                  ? "Your payment is confirmed and safe. Fix the detail above, then save again. No extra charge."
+                  : "Your payment is confirmed and safe. Retry the save. No extra charge."}
+              </p>
               <div className="flex items-center gap-2 bg-muted/50 rounded-lg px-3 py-2">
                 <span className="text-xs font-mono text-muted-foreground truncate flex-1">{saveFailedHash}</span>
                 <button type="button" aria-label="Copy transaction hash" onClick={() => copy(saveFailedHash, "Tx hash copied")} className="text-primary shrink-0">
@@ -421,7 +522,7 @@ const ArcPaymentPanel = ({ type, submissionData, onSuccess }: ArcPaymentPanelPro
                 className="w-full bg-primary text-primary-foreground rounded-lg">
                 {retrying
                   ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Retrying…</>
-                  : "Retry saving my listing"}
+                  : validationFailed ? "Save with my existing payment" : "Retry saving my listing"}
               </Button>
             </div>
           )}

@@ -34,6 +34,7 @@ import { Route as ApiAdminListingsRouteImport } from './routes/api/admin-listing
 import { Route as ApiAdminPaymentsRouteImport } from './routes/api/admin-payments'
 import { Route as ApiAdminSessionRouteImport } from './routes/api/admin-session'
 import { Route as ApiBoostListingRouteImport } from './routes/api/boost-listing'
+import { Route as ApiMyListingsRouteImport } from './routes/api/my-listings'
 import { Route as ApiSubmitAiAgentRouteImport } from './routes/api/submit-ai-agent'
 import { Route as ApiSubmitListingRouteImport } from './routes/api/submit-listing'
 import { Route as ApiUploadLogoRouteImport } from './routes/api/upload-logo'
@@ -167,6 +168,11 @@ const ApiBoostListingRoute = ApiBoostListingRouteImport.update({
   path: '/api/boost-listing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMyListingsRoute = ApiMyListingsRouteImport.update({
+  id: '/api/my-listings',
+  path: '/api/my-listings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSubmitAiAgentRoute = ApiSubmitAiAgentRouteImport.update({
   id: '/api/submit-ai-agent',
   path: '/api/submit-ai-agent',
@@ -229,6 +235,7 @@ export interface FileRoutesByFullPath {
   '/api/admin-payments': typeof ApiAdminPaymentsRoute
   '/api/admin-session': typeof ApiAdminSessionRoute
   '/api/boost-listing': typeof ApiBoostListingRoute
+  '/api/my-listings': typeof ApiMyListingsRoute
   '/api/submit-ai-agent': typeof ApiSubmitAiAgentRoute
   '/api/submit-listing': typeof ApiSubmitListingRoute
   '/api/upload-logo': typeof ApiUploadLogoRoute
@@ -263,6 +270,7 @@ export interface FileRoutesByTo {
   '/api/admin-payments': typeof ApiAdminPaymentsRoute
   '/api/admin-session': typeof ApiAdminSessionRoute
   '/api/boost-listing': typeof ApiBoostListingRoute
+  '/api/my-listings': typeof ApiMyListingsRoute
   '/api/submit-ai-agent': typeof ApiSubmitAiAgentRoute
   '/api/submit-listing': typeof ApiSubmitListingRoute
   '/api/upload-logo': typeof ApiUploadLogoRoute
@@ -298,6 +306,7 @@ export interface FileRoutesById {
   '/api/admin-payments': typeof ApiAdminPaymentsRoute
   '/api/admin-session': typeof ApiAdminSessionRoute
   '/api/boost-listing': typeof ApiBoostListingRoute
+  '/api/my-listings': typeof ApiMyListingsRoute
   '/api/submit-ai-agent': typeof ApiSubmitAiAgentRoute
   '/api/submit-listing': typeof ApiSubmitListingRoute
   '/api/upload-logo': typeof ApiUploadLogoRoute
@@ -334,6 +343,7 @@ export interface FileRouteTypes {
     | '/api/admin-payments'
     | '/api/admin-session'
     | '/api/boost-listing'
+    | '/api/my-listings'
     | '/api/submit-ai-agent'
     | '/api/submit-listing'
     | '/api/upload-logo'
@@ -368,6 +378,7 @@ export interface FileRouteTypes {
     | '/api/admin-payments'
     | '/api/admin-session'
     | '/api/boost-listing'
+    | '/api/my-listings'
     | '/api/submit-ai-agent'
     | '/api/submit-listing'
     | '/api/upload-logo'
@@ -402,6 +413,7 @@ export interface FileRouteTypes {
     | '/api/admin-payments'
     | '/api/admin-session'
     | '/api/boost-listing'
+    | '/api/my-listings'
     | '/api/submit-ai-agent'
     | '/api/submit-listing'
     | '/api/upload-logo'
@@ -437,6 +449,7 @@ export interface RootRouteChildren {
   ApiAdminPaymentsRoute: typeof ApiAdminPaymentsRoute
   ApiAdminSessionRoute: typeof ApiAdminSessionRoute
   ApiBoostListingRoute: typeof ApiBoostListingRoute
+  ApiMyListingsRoute: typeof ApiMyListingsRoute
   ApiSubmitAiAgentRoute: typeof ApiSubmitAiAgentRoute
   ApiSubmitListingRoute: typeof ApiSubmitListingRoute
   ApiUploadLogoRoute: typeof ApiUploadLogoRoute
@@ -623,6 +636,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBoostListingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/my-listings': {
+      id: '/api/my-listings'
+      path: '/api/my-listings'
+      fullPath: '/api/my-listings'
+      preLoaderRoute: typeof ApiMyListingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/submit-ai-agent': {
       id: '/api/submit-ai-agent'
       path: '/api/submit-ai-agent'
@@ -701,6 +721,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminPaymentsRoute: ApiAdminPaymentsRoute,
   ApiAdminSessionRoute: ApiAdminSessionRoute,
   ApiBoostListingRoute: ApiBoostListingRoute,
+  ApiMyListingsRoute: ApiMyListingsRoute,
   ApiSubmitAiAgentRoute: ApiSubmitAiAgentRoute,
   ApiSubmitListingRoute: ApiSubmitListingRoute,
   ApiUploadLogoRoute: ApiUploadLogoRoute,

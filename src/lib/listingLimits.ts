@@ -1,4 +1,5 @@
 import { safeHttpUrl } from "@/lib/safeUrl";
+import { unknownCategories } from "@/lib/categories";
 
 /**
  * Field limits for listing forms. These mirror the server-side validation in
@@ -24,8 +25,11 @@ export interface ListingFormFields {
 }
 
 /** Returns a user-facing error message, or null when the fields are acceptable. */
-export function validateListingFields(f: ListingFormFields, opts: { requireName?: boolean; requireWebsite?: boolean } = {}): string | null {
-  const { requireName = true, requireWebsite = false } = opts;
+export function validateListingFields(
+  f: ListingFormFields,
+  opts: { requireName?: boolean; requireWebsite?: boolean; maxCategories?: number } = {},
+): string | null {
+  const { requireName = true, requireWebsite = false, maxCategories = LISTING_LIMITS.categories } = opts;
   const name = (f.company_name ?? "").trim();
   const description = f.description.trim();
 
@@ -42,6 +46,9 @@ export function validateListingFields(f: ListingFormFields, opts: { requireName?
   if (email && (email.length > LISTING_LIMITS.email || !EMAIL_RE.test(email))) return "Contact email looks invalid";
 
   if (f.categories.length === 0) return "Please select at least one category";
-  if (f.categories.length > LISTING_LIMITS.categories) return `Choose at most ${LISTING_LIMITS.categories} categories`;
+  if (f.categories.length > maxCategories) return `Choose at most ${maxCategories} categories`;
+  // Same list the server uses, so a listing is never paid for and then refused for its category.
+  const unknown = unknownCategories(f.categories);
+  if (unknown.length) return `"${unknown[0]}" is not an accepted category. Please choose another.`;
   return null;
 }
