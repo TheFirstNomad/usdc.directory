@@ -41,6 +41,7 @@ const ALLOWED_REGIONS = new Set([
   "Global","Africa","Europe","Asia","North America","South America","Other",
 ]);
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function validateData(data: any): { ok: true; out: any } | { ok: false; error: string } {
@@ -106,6 +107,7 @@ export async function handle(req: Request): Promise<Response> {
     if (!dv.ok) return json({ error: dv.error }, 400);
     const { company_name, description, website, contact_email, categories, region, logo_url, partner_id } = dv.out;
     if (type === "update" && !partner_id) return json({ error: "partner_id required for updates" }, 400);
+    if (type === "update" && !UUID_RE.test(partner_id!)) return json({ error: "Invalid partner_id" }, 400);
 
     // Note: wallet_address from the client is only a hint (used by the Near
     // verifier to locate the tx); it is never trusted for authorisation.
@@ -131,12 +133,17 @@ export async function handle(req: Request): Promise<Response> {
       return json({ error: "Could not determine the paying wallet from the transaction" }, 402);
 
     // Updates: check ownership BEFORE consuming the payment, so a wrong wallet never burns a transfer.
+    // A missing listing and someone else's listing get the same answer, so this
+    // endpoint never reveals whether an unpublished listing exists.
     if (type === "update") {
       const { data: owner, error: ownerErr } = await supabase
         .from("partners").select("id, wallet_address").eq("id", partner_id!).maybeSingle();
-      if (ownerErr || !owner) return json({ error: "Partner not found" }, 404);
-      if ((owner.wallet_address || "").toLowerCase() !== verifiedPayer)
-        return json({ error: "The paying wallet is not the owner of this listing" }, 403);
+      if (ownerErr) {
+        console.error("submit-listing lookup failed:", ownerErr.message);
+        return json({ error: "Listing lookup unavailable, please retry shortly" }, 503);
+      }
+      if (!owner || (owner.wallet_address || "").toLowerCase() !== verifiedPayer)
+        return json({ error: "The paying wallet does not own a listing with this id. Your payment was not used." }, 403);
     }
 
     // Consume the transaction exactly once across every paid feature.
@@ -173,7 +180,7 @@ export async function handle(req: Request): Promise<Response> {
       // Convert bigint fee units (6-decimal) to USDC for storage
       const paymentAmountUsdc = Number(requiredFee) / 1_000_000;
 
-      await supabase.from("submissions").insert({
+      const { error: recordErr } = await supabase.from("submissions").insert({
         company_name,
         contact_email: contact_email || "not-provided@usdc.directory",
         website: website || "https://usdc.directory",
@@ -186,28 +193,20 @@ export async function handle(req: Request): Promise<Response> {
         networks: [chain],
         partner_id: newPartner.id,
       });
+      // The listing is live and the payment is in used_payments, so the payer still gets a success.
+      if (recordErr) console.error("Submission record insert failed:", dedupKey, recordErr.message);
 
       return json({ success: true, partner_id: newPartner.id, chain, tier, featured: isFeatured, verified_payer: verification.payer });
     }
 
-    // type === "update"
-    const { data: existing, error: loadErr } = await supabase
-      .from("partners")
-      .select("id, wallet_address")
-      .eq("id", partner_id!)
-      .maybeSingle();
-    if (loadErr || !existing) return json({ error: "Partner not found" }, 404);
-    // Authorisation is bound to the wallet that actually paid on-chain.
-    if ((existing.wallet_address || "").toLowerCase() !== verifiedPayer)
-      return json({ error: "The paying wallet is not the owner of this listing" }, 403);
-
+    // type === "update" (ownership was checked before the payment was claimed)
     const { error: updateErr } = await supabase
       .from("partners")
       .update({ description, website, categories, region, updated_at: now })
       .eq("id", partner_id!);
     if (updateErr) { console.error("Partner update error:", updateErr); throw updateErr; }
 
-    await supabase.from("submissions").insert({
+    const { error: recordErr } = await supabase.from("submissions").insert({
       company_name,
       contact_email: contact_email || "not-provided@usdc.directory",
       website: website || "https://usdc.directory",
@@ -220,6 +219,7 @@ export async function handle(req: Request): Promise<Response> {
       networks: [chain],
       partner_id: partner_id!,
     });
+    if (recordErr) console.error("Submission record insert failed:", dedupKey, recordErr.message);
 
     return json({ success: true, partner_id, chain, verified_payer: verification.payer });
     } catch (inner) {

@@ -449,6 +449,10 @@ export async function gatePayment(sb: Sb, p: PaymentInput, route: RouteKey, reso
     return fail402(`settlement failed: ${settled.reason}`);
   }
   await sb.from("x402_nonces").update({ tx_hash: settled.txHash, settled: true, settled_at: new Date().toISOString() }).eq("chain", v.network).eq("nonce", v.nonce);
+  // The settlement is an ordinary on-chain transfer to the treasury, so record it
+  // like any other payment: its hash must not pay for a second action.
+  const claim = await claimPayment(sb, v.network, settled.txHash, `api:${endpoint}`);
+  if (!claim.ok && claim.reason === "used") return { ok: false, status: 409, body: { error: "this transaction was already used for a paid action" } };
   const paymentId = `x402:${v.network}:${v.nonce}`;
   await sb.from("agent_api_payments").insert({ payment_id: paymentId, endpoint, method, amount_usdc: amount.toString(), chain: v.network, agent_wallet: v.payer, scheme: "x402" });
   return { ok: true, paymentId, payer: v.payer, chain: v.network, scheme: "x402", txHash: settled.txHash };

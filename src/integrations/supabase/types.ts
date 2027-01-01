@@ -312,6 +312,7 @@ export type Database = {
           logo_url: string | null
           networks: string[]
           partner_id: string | null
+          payment_amount: number | null
           payment_id: string | null
           payment_status: string
           region: string | null
@@ -331,6 +332,7 @@ export type Database = {
           logo_url?: string | null
           networks?: string[]
           partner_id?: string | null
+          payment_amount?: number | null
           payment_id?: string | null
           payment_status?: string
           region?: string | null
@@ -349,6 +351,7 @@ export type Database = {
           logo_url?: string | null
           networks?: string[]
           partner_id?: string | null
+          payment_amount?: number | null
           payment_id?: string | null
           payment_status?: string
           region?: string | null
@@ -373,6 +376,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      used_payments: {
+        Row: {
+          chain: string
+          created_at: string
+          feature: string
+          id: string
+          tx_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          chain: string
+          created_at?: string
+          feature: string
+          id?: string
+          tx_hash: string
+        }
+        Update: {
+          chain?: string
+          created_at?: string
+          feature?: string
+          id?: string
+          tx_hash?: string
+        }
+        Relationships: []
       }
       x402_nonces: {
         Row: {
