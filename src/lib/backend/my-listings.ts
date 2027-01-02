@@ -6,9 +6,8 @@
  *
  * Only ordinary wallets (EVM accounts that sign with a private key) can sign in this way.
  */
-import { verifyMessage } from "viem";
 import { adminClient } from "./supabase-admin";
-import { parseOwnerMessage, isFreshOwnerMessage, EVM_ADDRESS_RE } from "../ownerSession";
+import { verifyOwnerProof } from "./owner-proof";
 
 const PUBLISHED_STATUSES = ["confirmed", "finished", "sending"];
 
@@ -20,29 +19,15 @@ export async function handle(req: Request): Promise<Response> {
   let body: Record<string, unknown>;
   try { body = (await req.json()) as Record<string, unknown>; } catch { return json({ error: "Request body must be valid JSON" }, 400); }
 
-  const address = String(body["address"] ?? "");
-  const message = String(body["message"] ?? "");
-  const signature = String(body["signature"] ?? "");
-  if (!EVM_ADDRESS_RE.test(address) || message.length > 400 || !/^0x[0-9a-fA-F]{130,}$/.test(signature) || signature.length > 1000) {
-    return json({ error: "Invalid request" }, 400);
-  }
-
-  const parsed = parseOwnerMessage(message);
-  if (!parsed || parsed.address !== address.toLowerCase()) return json({ error: "Invalid sign-in message" }, 400);
-  if (!isFreshOwnerMessage(parsed.issuedAt)) return json({ error: "Sign-in expired. Please sign again." }, 401);
-
-  let valid = false;
-  try {
-    valid = await verifyMessage({ address: address as `0x${string}`, message, signature: signature as `0x${string}` });
-  } catch { valid = false; }
-  if (!valid) return json({ error: "Signature does not match this wallet. Smart-contract wallets are not supported here yet." }, 401);
+  const proof = await verifyOwnerProof({ address: body?.["address"], message: body?.["message"], signature: body?.["signature"] });
+  if (!proof.ok) return json({ error: proof.error }, proof.status);
 
   try {
     const supabase = adminClient();
     const { data, error } = await supabase
       .from("partners")
       .select("id, name, description, logo_url, logo_emoji, categories, boosted_until, featured, created_at")
-      .eq("wallet_address", address.toLowerCase())
+      .eq("wallet_address", proof.address)
       .in("payment_status", PUBLISHED_STATUSES)
       .order("created_at", { ascending: false })
       .limit(200);

@@ -1,3 +1,5 @@
+import { privateKeyToAccount } from "viem/accounts";
+import { buildOwnerMessage } from "@/lib/ownerSession";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createAdminSessionToken,
@@ -63,18 +65,21 @@ vi.mock("@/lib/backend/payment-verify", async (original) => ({
 }));
 
 describe("boost does not reveal unpublished listings", () => {
+  const payer = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
   const boost = async (listings: Row[]) => {
     mocks.db = fakeDb({ partners: listings });
     const { handle } = await import("@/lib/backend/boost-listing");
+    const message = buildOwnerMessage(payer.address, new Date().toISOString());
+    const signature = await payer.signMessage({ message });
     const res = await handle(
       new Request("https://usdc.directory/api/boost-listing", {
         method: "POST",
-        body: JSON.stringify({ partner_id: PARTNER, wallet_address: OWNER, payment_tx: `0x${"a".repeat(64)}` }),
+        body: JSON.stringify({ partner_id: PARTNER, wallet_address: payer.address, payment_tx: `0x${"a".repeat(64)}`, message, signature }),
       }),
     );
     return { status: res.status, body: await res.json() };
   };
-  const hidden = { id: PARTNER, wallet_address: OWNER.toLowerCase(), payment_status: "pending" };
+  const hidden = { id: PARTNER, wallet_address: payer.address.toLowerCase(), payment_status: "pending" };
 
   beforeEach(() => mocks.verify.mockReset());
 
@@ -86,7 +91,7 @@ describe("boost does not reveal unpublished listings", () => {
   });
 
   it("answers the same with a valid payment", async () => {
-    mocks.verify.mockResolvedValue({ ok: true, payer: OWNER });
+    mocks.verify.mockResolvedValue({ ok: true, payer: payer.address });
     const missing = await boost([]);
     expect(missing.status).toBe(403);
     expect(await boost([hidden])).toEqual(missing);

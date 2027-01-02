@@ -12,7 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { FEE_BOOST_USDC } from "@/lib/listingFees";
 import PaymentExplainer from "@/components/PaymentExplainer";
 import { useUsdcTransfer } from "@/hooks/useUsdcTransfer";
-import { useOwnerListings, type OwnedListing } from "@/hooks/useOwnerListings";
+import { useOwnerListings, type OwnedListing, type OwnerProof } from "@/hooks/useOwnerListings";
 import { hasFreeFeaturedSlot, MAX_FEATURED_SLOTS } from "@/lib/featuredSlots";
 
 type ListingItem = OwnedListing;
@@ -26,7 +26,7 @@ const writeUnapplied = (v: { listingId: string; txHash: string } | null) => {
 };
 
 const MyListings = () => {
-  const { address, isConnected, isEvm, status, listings, error: listError, load, setListings } = useOwnerListings();
+  const { address, isConnected, isEvm, status, listings, error: listError, load, setListings, getOwnerProof, forgetOwnerProof } = useOwnerListings();
   const sendUsdc = useUsdcTransfer();
   const { open } = useAppKit();
   const [boosting, setBoosting] = useState<string | null>(null);
@@ -36,7 +36,7 @@ const MyListings = () => {
   const setUnappliedBoost = (v: { listingId: string; txHash: string } | null) => { writeUnapplied(v); setUnappliedBoostState(v); };
   const loading = status === "loading" || status === "signing";
 
-  const applyBoost = async (listing: ListingItem, txHash: string) => {
+  const applyBoost = async (listing: ListingItem, txHash: string, proof: OwnerProof) => {
     const res = await fetch("/api/boost-listing", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -45,10 +45,13 @@ const MyListings = () => {
         wallet_address: address!.toLowerCase(),
         payment_tx: txHash,
         chain: "arc",
+        message: proof.message,
+        signature: proof.signature,
       }),
     });
     // Non-2xx replies carry the server's message in the response body.
     const data = (await res.json().catch(() => ({}))) as { error?: string; boosted_until?: string };
+    if (res.status === 401) forgetOwnerProof(); // the retry signs again
     if (!res.ok) throw new Error(data.error ?? `Request failed (${res.status})`);
     setUnappliedBoost(null);
     toast({ title: "Boosted!", description: `${listing.name} featured for 30 days.` });
@@ -66,6 +69,8 @@ const MyListings = () => {
     // Reuse a payment that was already sent for this listing instead of charging again.
     let txHash = unappliedBoost?.listingId === listing.id ? unappliedBoost.txHash : null;
     try {
+      // The server applies a boost only for the wallet that paid, so sign in before any money moves.
+      const proof = await getOwnerProof();
       if (!txHash) {
         // Never charge 25 USDC for a slot that is not there: the server would refuse the boost after the payment.
         if (!(await hasFreeFeaturedSlot(listing.id))) {
@@ -84,7 +89,7 @@ const MyListings = () => {
           onBroadcast: (hash) => setUnappliedBoost({ listingId: listing.id, txHash: hash }),
         });
       }
-      await applyBoost(listing, txHash);
+      await applyBoost(listing, txHash, proof);
     } catch (err) {
       console.error("Boost failed:", err);
       const msg = err instanceof Error ? err.message : "Try again";

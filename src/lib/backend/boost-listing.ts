@@ -4,8 +4,10 @@ import { adminClient } from "./supabase-admin";
 // Payment is 25 USDC on-chain. The transaction is verified on-chain (amounts
 // normalised to 6-decimal USDC, so BNB's 18-decimal USDC cannot underpay), is
 // consumed exactly once across ALL paid features, and only then is the boost
-// applied. Paying sets featured=true automatically, no admin action needed.
+// applied. Transactions are public, so the caller must also sign a message with the
+// wallet that paid: knowing a transaction hash is never enough to spend it. Paying sets featured=true automatically, no admin action needed.
 import { verifyUsdcPayment, claimPayment, releasePayment, normalizeChainKey } from "./payment-verify";
+import { verifyOwnerProof } from "./owner-proof";
 import { MAX_FEATURED_SLOTS } from "../featuredLimits";
 
 const corsHeaders: Record<string, string> = {};
@@ -30,7 +32,7 @@ export async function handle(req: Request): Promise<Response> {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the body is validated field by field below
     let parsed: Record<string, any>;
     try { parsed = await req.json(); } catch { return json({ error: "Request body must be valid JSON" }, 400); }
-    const { partner_id, wallet_address, payment_tx, chain } = parsed ?? {};
+    const { partner_id, wallet_address, payment_tx, chain, message, signature } = parsed ?? {};
     if (!partner_id || !wallet_address || !payment_tx) {
       return json({ error: "partner_id, wallet_address, payment_tx required" }, 400);
     }
@@ -40,6 +42,13 @@ export async function handle(req: Request): Promise<Response> {
     if (typeof payment_tx !== "string" || payment_tx.length < 16 || payment_tx.length > 120) {
       return json({ error: "Invalid payment_tx" }, 400);
     }
+
+    // Auth: the caller proves control of the wallet before anything else is checked.
+    if (!message || !signature) {
+      return json({ error: "Sign in with the wallet that paid to apply this boost. Your payment was not used." }, 401);
+    }
+    const proof = await verifyOwnerProof({ address: wallet_address, message, signature });
+    if (!proof.ok) return json({ error: proof.error }, proof.status);
 
     const chainKey = normalizeChainKey(chain ?? "arc");
 
@@ -57,17 +66,21 @@ export async function handle(req: Request): Promise<Response> {
       return count ?? 0;
     };
     // Verify the on-chain USDC transfer to the treasury
-    const verified = await verifyUsdcPayment(chainKey, payment_tx, BOOST_FEE_UNITS, { signerHint: wallet_address });
+    const verified = await verifyUsdcPayment(chainKey, payment_tx, BOOST_FEE_UNITS, { signerHint: proof.address });
     if (!verified.ok) {
       console.warn("boost-listing payment verification failed:", verified.error);
       return json({ error: `Payment verification failed: ${verified.error}` }, 402);
     }
 
-    // Auth: the payer wallet must match the listing owner
+    // Auth: the payer wallet must be the signed-in wallet and the listing owner
     const verifiedPayer = String(verified.payer ?? "").toLowerCase();
     if (!verifiedPayer || verifiedPayer === "unknown") {
       return json({ error: "Could not determine the paying wallet from the transaction" }, 402);
     }
+
+    const notOwner = () =>
+      json({ error: "The paying wallet does not own a published listing with this id. Your payment was not used." }, 403);
+    if (verifiedPayer !== proof.address) return notOwner();
 
     // The listing is looked up only now, and a missing, unpublished or
     // someone else's listing all get the same answer, so this endpoint never
@@ -83,7 +96,7 @@ export async function handle(req: Request): Promise<Response> {
       return json({ error: "Listing lookup unavailable, please retry shortly" }, 503);
     }
     if (!partner || (partner.wallet_address || "").toLowerCase() !== verifiedPayer) {
-      return json({ error: "The paying wallet does not own a published listing with this id. Your payment was not used." }, 403);
+      return notOwner();
     }
 
     if ((await countActive()) >= MAX_FEATURED_SLOTS) {

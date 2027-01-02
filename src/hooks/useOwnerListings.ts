@@ -18,7 +18,8 @@ type Status = "idle" | "signing" | "loading" | "ready" | "error" | "unsupported"
 
 const KEY = (address: string) => `usdcdir:owner-session:${address.toLowerCase()}`;
 
-interface Cached { message: string; signature: string; issuedAt: number }
+export interface OwnerProof { message: string; signature: string }
+interface Cached extends OwnerProof { issuedAt: number }
 
 function readCache(address: string): Cached | null {
   try {
@@ -47,7 +48,7 @@ export function useOwnerListings() {
 
   const isEvm = !!address && EVM_ADDRESS_RE.test(address);
 
-  const request = useCallback(async (addr: string, c: Cached) => {
+  const request = useCallback(async (addr: string, c: OwnerProof) => {
     const res = await fetch("/api/my-listings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -57,6 +58,23 @@ export function useOwnerListings() {
     return { ok: res.ok, status: res.status, data };
   }, []);
 
+  /** The saved signature for the connected wallet, or a new one (opens the wallet). Sends no funds. */
+  const getOwnerProof = useCallback(async (): Promise<OwnerProof> => {
+    if (!address) throw new Error("Connect your wallet first");
+    const saved = readCache(address);
+    if (saved) return saved;
+    const message = buildOwnerMessage(address, new Date().toISOString());
+    const signature = await signMessageAsync({ message });
+    const cached: Cached = { message, signature, issuedAt: Date.now() };
+    sessionStorage.setItem(KEY(address), JSON.stringify(cached));
+    return cached;
+  }, [address, signMessageAsync]);
+
+  /** Drops the saved signature after the server refused it, so the next action signs again. */
+  const forgetOwnerProof = useCallback(() => {
+    if (address) sessionStorage.removeItem(KEY(address));
+  }, [address]);
+
   const load = useCallback(async (opts: { interactive: boolean } = { interactive: true }): Promise<OwnedListing[] | null> => {
     if (!address || !isConnected) return null;
     if (!EVM_ADDRESS_RE.test(address)) { setStatus("unsupported"); return null; }
@@ -64,29 +82,20 @@ export function useOwnerListings() {
     busy.current = true;
     setError(null);
     try {
-      let cached = readCache(address);
-      if (!cached) {
+      if (!readCache(address)) {
         if (!opts.interactive) { setStatus("idle"); return null; }
         setStatus("signing");
-        const issuedAt = new Date().toISOString();
-        const message = buildOwnerMessage(address, issuedAt);
-        const signature = await signMessageAsync({ message });
-        cached = { message, signature, issuedAt: Date.now() };
-        sessionStorage.setItem(KEY(address), JSON.stringify(cached));
       }
+      const proof = await getOwnerProof();
       setStatus("loading");
-      let r = await request(address, cached);
+      let r = await request(address, proof);
       if (r.status === 401 && opts.interactive) {
         // The saved signature expired: sign once more.
-        sessionStorage.removeItem(KEY(address));
+        forgetOwnerProof();
         setStatus("signing");
-        const issuedAt = new Date().toISOString();
-        const message = buildOwnerMessage(address, issuedAt);
-        const signature = await signMessageAsync({ message });
-        cached = { message, signature, issuedAt: Date.now() };
-        sessionStorage.setItem(KEY(address), JSON.stringify(cached));
+        const renewed = await getOwnerProof();
         setStatus("loading");
-        r = await request(address, cached);
+        r = await request(address, renewed);
       }
       if (!r.ok) throw new Error(r.data.error ?? `Request failed (${r.status})`);
       const items = r.data.listings ?? [];
@@ -101,7 +110,7 @@ export function useOwnerListings() {
     } finally {
       busy.current = false;
     }
-  }, [address, isConnected, request, signMessageAsync]);
+  }, [address, isConnected, request, getOwnerProof, forgetOwnerProof]);
 
   // Use a saved signature automatically; never pop up a wallet prompt on its own.
   useEffect(() => {
@@ -114,5 +123,5 @@ export function useOwnerListings() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address, isConnected]);
 
-  return { address, isConnected, isEvm, status, listings, error, load, setListings };
+  return { address, isConnected, isEvm, status, listings, error, load, setListings, getOwnerProof, forgetOwnerProof };
 }

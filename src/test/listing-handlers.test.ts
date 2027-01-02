@@ -30,10 +30,12 @@ class FakeDb {
   inserts: Array<{ table: string; row: Row }> = [];
   queries: FakeQuery[] = [];
   featuredCount = 0;
+  ownedPartner: Row | null = null;
   partnersForWallet: Row[] = [];
   from(table: string) { const q = new FakeQuery(table, this); this.queries.push(q); return q; }
   answer(table: string, q: FakeQuery, mode: "one" | "many") {
     if (table === "partners" && q.inserted) return { data: { id: "new-partner-id" }, error: null };
+    if (table === "partners" && mode === "one" && this.ownedPartner) return { data: this.ownedPartner, error: null };
     if (table === "partners" && mode === "many" && q.filters.some(([c]) => c === "wallet_address")) return { data: this.partnersForWallet, error: null };
     if (q.filters.length === 0 && table === "partners") return { data: null, error: null, count: this.featuredCount };
     return { data: null, error: null, count: this.featuredCount };
@@ -52,6 +54,7 @@ vi.mock("@/lib/backend/payment-verify", async (orig) => {
 });
 
 const { handle: submitListing } = await import("@/lib/backend/submit-listing");
+const { handle: boostListing } = await import("@/lib/backend/boost-listing");
 const { handle: myListings } = await import("@/lib/backend/my-listings");
 
 const TX = "0x" + "ab".repeat(32);
@@ -164,5 +167,39 @@ describe("my-listings", () => {
   it("refuses GET and garbage bodies", async () => {
     expect((await myListings(new Request("http://x", { method: "GET" }))).status).toBe(405);
     expect((await myListings(new Request("http://x", { method: "POST", body: "nope" }))).status).toBe(400);
+  });
+});
+
+describe("boost-listing only spends a payment for the wallet that made it", () => {
+  const payer = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
+  const stranger = privateKeyToAccount("0x8b3a350cf5c34c9194ca85829a2df0ec3153be0318b5e2d3348e872092edffba");
+  const id = "d281d350-9057-4f4e-b992-0373d9c2d3f3";
+  const boost = (wallet: string, proof: Row = {}) =>
+    boostListing(new Request("http://x/api/boost-listing", {
+      method: "POST", body: JSON.stringify({ partner_id: id, wallet_address: wallet, payment_tx: TX, chain: "arc", ...proof }),
+    }));
+  const sign = async (signer: typeof payer, claimed = signer.address, at = Date.now()) => {
+    const message = buildOwnerMessage(claimed, new Date(at).toISOString());
+    return { message, signature: await signer.signMessage({ message }) };
+  };
+
+  beforeEach(() => {
+    verify.mockResolvedValue({ ok: true, payer: payer.address });
+    db.ownedPartner = { id, wallet_address: payer.address.toLowerCase(), featured: false, boosted_until: null };
+  });
+
+  it("refuses someone who only knows the payment: unsigned, forged, expired or signed by another wallet", async () => {
+    expect((await boost(payer.address)).status).toBe(401);
+    expect((await boost(payer.address, await sign(stranger, payer.address))).status).toBe(401);
+    expect((await boost(payer.address, await sign(payer, payer.address, Date.now() - 2 * 3600_000))).status).toBe(401);
+    expect((await boost(stranger.address, await sign(stranger))).status).toBe(403);
+    expect(claim).not.toHaveBeenCalled();
+    expect(db.inserts).toHaveLength(0);
+  });
+
+  it("applies the boost for the wallet that paid", async () => {
+    const res = await boost(payer.address, await sign(payer));
+    expect(res.status).toBe(200);
+    expect(claim).toHaveBeenCalledTimes(1);
   });
 });
