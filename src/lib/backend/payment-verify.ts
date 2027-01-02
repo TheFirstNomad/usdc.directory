@@ -78,10 +78,11 @@ const ERC20_TRANSFER_ABI = parseAbi([
 ]);
 
 export type VerifyResult =
-  | { ok: true; payer: string }
+  // amount (6-decimal units) and paidAt (unix ms) are used by payment reservations, which only the website has.
+  | { ok: true; payer: string; amount?: bigint; paidAt?: number }
   | { ok: false; error: string };
 
-async function verifyEvm(chainKey: string, txHash: string, minUnits: bigint): Promise<VerifyResult> {
+async function verifyEvm(chainKey: string, txHash: string, minUnits: bigint, withTime: boolean): Promise<VerifyResult> {
   const cfg = EVM_CHAINS[chainKey];
   if (!cfg) return { ok: false, error: `On-chain verification is not available for chain "${chainKey}"` };
   if (!EVM_TX_RE.test(txHash)) return { ok: false, error: "Invalid EVM transaction hash" };
@@ -105,7 +106,8 @@ async function verifyEvm(chainKey: string, txHash: string, minUnits: bigint): Pr
       // Normalised to 6-decimal USDC units, so BNB (18 decimals) cannot underpay.
       const { total, payer } = sumTransfersTo(EVM_TREASURY, transfers, cfg.usdcDecimals ?? 6);
       if (total < minUnits) return { ok: false, error: `Insufficient payment: ${total} < ${minUnits} required (USDC base units)` };
-      return { ok: true, payer: payer ?? "unknown" };
+      const paidAt = withTime ? Number((await client.getBlock({ blockNumber: receipt.blockNumber })).timestamp) * 1000 : undefined;
+      return { ok: true, payer: payer ?? "unknown", amount: total, ...(paidAt !== undefined ? { paidAt } : {}) };
     } catch (e) {
       lastErr = `RPC error: ${(e as Error).message}`;
     }
@@ -138,7 +140,7 @@ async function verifySolana(txHash: string, minUnits: bigint): Promise<VerifyRes
       if (gain > 0n) delta += gain;
     }
     if (delta < minUnits) return { ok: false, error: `Insufficient USDC to treasury: ${delta} < ${minUnits}` };
-    return { ok: true, payer: tx.transaction?.message?.accountKeys?.[0]?.pubkey ?? "unknown" };
+    return { ok: true, payer: tx.transaction?.message?.accountKeys?.[0]?.pubkey ?? "unknown", amount: delta, ...(tx.blockTime ? { paidAt: Number(tx.blockTime) * 1000 } : {}) };
   } catch (e) {
     return { ok: false, error: `Solana RPC error: ${(e as Error).message}` };
   }
@@ -167,13 +169,13 @@ async function verifySui(txHash: string, minUnits: bigint): Promise<VerifyResult
       if (amt > 0n) delta += amt;
     }
     if (delta < minUnits) return { ok: false, error: `Insufficient USDC to Sui treasury: ${delta} < ${minUnits}` };
-    return { ok: true, payer: String(tx.transaction?.data?.sender ?? "unknown").toLowerCase() };
+    return { ok: true, payer: String(tx.transaction?.data?.sender ?? "unknown").toLowerCase(), amount: delta, ...(tx.timestampMs ? { paidAt: Number(tx.timestampMs) } : {}) };
   } catch (e) {
     return { ok: false, error: `Sui RPC error: ${(e as Error).message}` };
   }
 }
 
-async function verifyNear(txHash: string, signer: string | undefined, minUnits: bigint): Promise<VerifyResult> {
+async function verifyNear(txHash: string, signer: string | undefined, minUnits: bigint, withTime: boolean): Promise<VerifyResult> {
   if (!NEAR_TX_RE.test(txHash)) return { ok: false, error: "Invalid Near transaction hash" };
   const signerId = String(signer ?? "").trim().toLowerCase();
   if (!signerId || signerId.length > 64 || !NEAR_SIGNER_RE.test(signerId)) {
@@ -207,7 +209,17 @@ async function verifyNear(txHash: string, signer: string | undefined, minUnits: 
       }
     }
     if (paid < minUnits) return { ok: false, error: `Insufficient USDC to Near treasury: ${paid} < ${minUnits}` };
-    return { ok: true, payer: String(tx.transaction?.signer_id ?? signerId).toLowerCase() };
+    let paidAt: number | undefined;
+    if (withTime) {
+      const blockRes = await fetch("https://rpc.mainnet.near.org", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "block", params: { block_id: tx.transaction_outcome?.block_hash } }),
+      });
+      const ns = (await blockRes.json())?.result?.header?.timestamp;
+      if (ns) paidAt = Number(ns) / 1_000_000;
+    }
+    return { ok: true, payer: String(tx.transaction?.signer_id ?? signerId).toLowerCase(), amount: paid, ...(paidAt !== undefined ? { paidAt } : {}) };
   } catch (e) {
     return { ok: false, error: `Near RPC error: ${(e as Error).message}` };
   }
@@ -221,13 +233,13 @@ export async function verifyUsdcPayment(
   chain: string,
   txHash: string,
   minUnits: bigint,
-  opts: { signerHint?: string } = {},
+  opts: { signerHint?: string; withTime?: boolean } = {},
 ): Promise<VerifyResult> {
   const key = normalizeChainKey(chain);
   if (key === "solana") return verifySolana(txHash, minUnits);
   if (key === "sui") return verifySui(txHash, minUnits);
-  if (key === "near") return verifyNear(txHash, opts.signerHint, minUnits);
-  return verifyEvm(key, txHash, minUnits);
+  if (key === "near") return verifyNear(txHash, opts.signerHint, minUnits, opts.withTime === true);
+  return verifyEvm(key, txHash, minUnits, opts.withTime === true);
 }
 
 // ── Single-use claim across every paid feature ──────────────────────────────

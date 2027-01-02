@@ -2,7 +2,7 @@
 // initialize and tools/list are free; every tool call is paid via x402.
 // Unpaid tools/call -> JSON-RPC error 402 with the same payment requirements
 // as the HTTP API. Pay on retry via params._meta["x402/payment"] or an
-// X-PAYMENT header (or X-Payment-TxHash + X-Payment-Chain for on-chain).
+// X-PAYMENT header (or X-Payment-TxHash + X-Payment-Chain + X-Payment-Signature for on-chain).
 // All payment + data logic is shared with agents-api via ../_shared/agents-core.ts.
 
 import { wantsEventStream, toolTitle, toolAnnotations } from "../_shared/mcp-http.ts";
@@ -21,7 +21,7 @@ const MAX_BATCH = 10;
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "content-type, authorization, apikey, x-client-info, mcp-session-id, mcp-protocol-version, x-payment, x-payment-txhash, x-payment-chain, x-payment-signer, x-public-host",
+    "content-type, authorization, apikey, x-client-info, mcp-session-id, mcp-protocol-version, x-payment, x-payment-txhash, x-payment-chain, x-payment-signer, x-payment-signature, x-public-host",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS, DELETE",
   "Access-Control-Expose-Headers": "mcp-session-id, PAYMENT-RESPONSE",
 };
@@ -31,7 +31,7 @@ const rpcResult = (id: unknown, result: unknown) => ({ jsonrpc: "2.0", id, resul
 const rpcError = (id: unknown, code: number, message: string, data?: unknown) =>
   ({ jsonrpc: "2.0", id, error: data === undefined ? { code, message } : { code, message, data } });
 
-type Hdr = { xPayment: string | null; txHash: string | null; chain: string | null; signer: string | null; ip: string };
+type Hdr = { xPayment: string | null; txHash: string | null; chain: string | null; signer: string | null; signature: string | null; ip: string };
 
 async function callTool(sb: any, id: unknown, params: any, hdr: Hdr) {
   const tool = MCP_TOOLS.find((t) => t.name === params?.name);
@@ -70,6 +70,7 @@ async function callTool(sb: any, id: unknown, params: any, hdr: Hdr) {
     txHash: meta["x402/txHash"] ?? hdr.txHash,
     chain: meta["x402/chain"] ?? hdr.chain,
     signer: meta["x402/signer"] ?? hdr.signer,
+    signature: meta["x402/signature"] ?? hdr.signature,
     ip: hdr.ip,
   }, tool.route, resourceFor(path), path, boostOwner === undefined ? {} : { requirePayer: boostOwner });
   if (!g.ok) {
@@ -146,6 +147,7 @@ Deno.serve(async (req) => {
     txHash: req.headers.get("x-payment-txhash"),
     chain: req.headers.get("x-payment-chain"),
     signer: req.headers.get("x-payment-signer"),
+    signature: req.headers.get("x-payment-signature"),
     ip: clientIp(req.headers),
   };
   const messages = Array.isArray(body) ? body : [body];

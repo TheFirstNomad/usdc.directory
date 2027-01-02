@@ -6,7 +6,8 @@
 //   POST /agents              – self-list new agent   (1 USDC)
 //   POST /agents/{id}/boost   – featured boost        (5 USDC, 30 days)
 // Payment: X-PAYMENT (Circle Gateway GatewayWalletBatched) or
-// X-Payment-TxHash + X-Payment-Chain (on-chain fallback). Logic lives in
+// X-Payment-TxHash + X-Payment-Chain + X-Payment-Signature (on-chain fallback,
+// signed by the paying wallet). Logic lives in
 // ../_shared/agents-core.ts, shared with the MCP server.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
@@ -21,7 +22,7 @@ import { clientIp } from "../_shared/input-safety.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-payment, payment-signature, x-payment-txhash, x-payment-chain, x-payment-signer, x-public-host",
+    "authorization, x-client-info, apikey, content-type, x-payment, payment-signature, x-payment-txhash, x-payment-chain, x-payment-signer, x-payment-signature, x-public-host",
   "Access-Control-Expose-Headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE",
   "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
 };
@@ -56,6 +57,7 @@ async function handle(req: Request, sb: any): Promise<Response> {
     txHash: req.headers.get("x-payment-txhash"),
     chain: req.headers.get("x-payment-chain"),
     signer: req.headers.get("x-payment-signer"),
+    signature: req.headers.get("x-payment-signature"),
     ip: clientIp(req.headers),
   };
   const gate = (route: RouteKey, endpoint: string) => gatePayment(sb, payment, route, resource, endpoint);

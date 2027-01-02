@@ -301,6 +301,37 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_reservations: {
+        Row: {
+          amount_units: number
+          chain: string
+          created_at: string
+          expires_at: string
+          id: string
+          purpose: string
+          secret_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_units: number
+          chain: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          purpose: string
+          secret_hash: string
+        }
+        Update: {
+          amount_units?: number
+          chain?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          purpose?: string
+          secret_hash?: string
+        }
+        Relationships: []
+      }
       submissions: {
         Row: {
           categories: string[]
@@ -379,25 +410,31 @@ export type Database = {
       }
       used_payments: {
         Row: {
+          amount_usdc: number | null
           chain: string
           created_at: string
           feature: string
           id: string
+          payer: string | null
           tx_hash: string
         }
         ComputedFields: never
         Insert: {
+          amount_usdc?: number | null
           chain: string
           created_at?: string
           feature: string
           id?: string
+          payer?: string | null
           tx_hash: string
         }
         Update: {
+          amount_usdc?: number | null
           chain?: string
           created_at?: string
           feature?: string
           id?: string
+          payer?: string | null
           tx_hash?: string
         }
         Relationships: []

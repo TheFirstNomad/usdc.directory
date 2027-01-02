@@ -11,6 +11,7 @@ import {
 } from "https://esm.sh/viem@2.21.55";
 import { privateKeyToAccount } from "https://esm.sh/viem@2.21.55/accounts";
 import { verifyUsdcPayment, claimPayment, releasePayment, EVM_CHAINS } from "./payment-verify.ts";
+import { paymentProofMessage, verifyPayerSignature } from "./payment-proof.ts";
 import { safeHttpUrl, cleanText, cleanCapabilities, cleanNetworks } from "./input-safety.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -203,7 +204,8 @@ export function paymentRequirements(route: RouteKey, resource: string, error?: s
     extensions: { bazaar: { info: { input: r.input, output: r.output } } },
     alternative: {
       description:
-        "On-chain fallback (not gasless): pay USDC to the treasury on any listed chain, then resend with X-Payment-TxHash + X-Payment-Chain headers.",
+        "On-chain fallback (not gasless): pay USDC to the treasury on any listed chain, then resend with X-Payment-TxHash, X-Payment-Chain and X-Payment-Signature headers. The signature is the paying wallet's signature of proof_message, because transaction hashes are public.",
+      proof_message: paymentProofMessage("{chain key}", "{transaction hash}", `${r.method} ${new URL(resource).pathname}`),
       amount: r.amount.toString(),
       treasury: TREASURY,
       chains: [
@@ -328,6 +330,8 @@ export type PaymentInput = {
   chain?: string | null;
   /** Paying account id; only required for Near (X-Payment-Signer). */
   signer?: string | null;
+  /** On-chain payments only: paymentProofMessage() signed by the wallet that paid (X-Payment-Signature). */
+  signature?: string | null;
   ip?: string;
 };
 export type GateOk = { ok: true; paymentId: string; payer: string; chain: string; scheme: string; txHash?: string };
@@ -384,9 +388,21 @@ export async function gatePayment(sb: Sb, p: PaymentInput, route: RouteKey, reso
     const network = resolved.kind === "evm" ? resolved.cfg.network : resolved.key;
     if (resolved.kind === "evm" && !EVM_CHAINS[network]) return fail402(`payment invalid: no verifier for ${network}`);
 
+    // Transaction hashes are public: only the wallet that paid may spend the payment.
+    const proofMessage = paymentProofMessage(network, txHash, `${method} ${endpoint}`);
+    const unproven = (error: string): GateFail => ({
+      ok: false, status: 401,
+      body: { error: `${error} The payment was not used.`, sign_message: proofMessage, signature_header: "X-Payment-Signature" },
+    });
+    const signature = String(p.signature ?? "").trim();
+    if (!signature) return unproven("Sign sign_message with the wallet that paid and resend with the signature.");
+
     // Verify first (cheap to reject), then consume the transaction atomically.
     const v = await verifyUsdcPayment(network, txHash, amount, { signerHint: p.signer ?? undefined });
     if (!v.ok) return fail402(`payment invalid: ${v.error}`);
+    if (!(await verifyPayerSignature(network, v.payer, proofMessage, signature))) {
+      return unproven("The signature is not from the wallet that made this payment.");
+    }
     if (!payerAllowed(v.payer)) return NOT_OWNER;
     const claim = await claimPayment(sb, network, txHash, `api:${endpoint}`, { amountUsdc: Number(amount) / 1_000_000, payer: String(v.payer) });
     if (!claim.ok) {
